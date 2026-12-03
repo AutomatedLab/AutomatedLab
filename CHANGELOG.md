@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Enhancements
+
+- Rocky Linux and AlmaLinux ISOs are detected as RedHat-family Linux instead of `Unknown` (#1855)
+
+### Fixed
+
+- The built-in Dynamics role tests no longer fail at discovery under Pester 6 when the lab has no Dynamics machines, which made `Install-Lab` report a failed deployment (#1858)
+- Fixed `New-LWReferenceVHDX` silently producing unbootable base images when `bcdboot` fails (#1662, #1805)
+- DSC Pull Server lab validator (`DscSqlServerPresent`) now accepts SQL Server 2022 and 2025 in addition to 2016/2017/2019 as the backend database engine, and the validation error message has been clarified accordingly (#1844).
+- Fixed the `restorecon` calls for the SSH key on Linux machines missing `/home` (and, for domain-joined kickstart machines, pointing at the domain admin instead of the installation user), so `authorized_keys` was not relabeled (#1854).
+
+## [5.61.0] - 2026-05-12
+
 ### Fixed
 
 - Issue with labs using NAT and defining a Gateway in which the gateway was incorrectly set to 0.0.0.0.
@@ -11,6 +24,7 @@
 - Fix `Get-LabVirtualNetwork` parameter `-Name` typed as `[string]` instead of `[string[]]`, which caused `Remove-Lab` to fail removing virtual network switches in multi-network labs.
 - Fixed `Write-ScreenInfo` in PSLog not resetting `$Global:PSLog_NoNewLine` when `-Type Verbose` or `-Type Debug` is used and the preference variable is `SilentlyContinue`, causing subsequent messages to lose their timestamp prefix.
 - Fixed missing Azure SKUs (#1856)
+- Fixed `Import-Lab` / `Import-LabDefinition` failing with `No machines imported from file` on PowerShell 7 / .NET 8+ (#1836, #1840). The obsolete `Machine.Type` and `IsoImage.ImageType` properties are now annotated with `[XmlIgnore]`, so the `XmlSerializer` no longer writes `<Type>Unknown</Type>` into `Machines.xml` / `Lab.xml` and no longer invokes their `NotImplementedException`-throwing setters when importing existing lab files.
 
 ### Changed
 
