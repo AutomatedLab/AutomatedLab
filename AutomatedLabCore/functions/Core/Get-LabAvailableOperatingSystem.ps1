@@ -71,7 +71,7 @@
         
         $type = Get-Type -GenericType AutomatedLab.ListXmlStore -T AutomatedLab.OperatingSystem
         $osList = New-Object $type
-        $skus = (Get-LabAzureAvailableSku -Location $Location)
+        [Automatedlab.AzureOSImage[]]$skus = (Get-LabAzureAvailableSku -Location $Location)
 
         foreach ($sku in $skus)
         {

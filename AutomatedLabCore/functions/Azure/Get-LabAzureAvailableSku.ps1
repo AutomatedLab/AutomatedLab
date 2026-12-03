@@ -1,5 +1,4 @@
-﻿function Get-LabAzureAvailableSku
-{
+﻿function Get-LabAzureAvailableSku {
     [CmdletBinding(DefaultParameterSetName = 'DisplayName')]
     param
     (
@@ -15,121 +14,71 @@
 
     Test-LabHostConnected -Throw -Quiet
 
-    # Server
+    function Get-Skus {
+        param(
+            [array]
+            $Publishers,
+
+            [string]
+            $PublisherName
+        )
+        
+        # For each publisher, get latest image AND REQUEST THAT SPECIFIC IMAGE to be able to see the Hyper-V generation. Marvelous.
+        $publishers |
+        Where-Object PublisherName -eq $PublisherName |
+        Get-AzVMImageOffer |
+        Get-AzVMImageSku |
+        Get-AzVMImage |
+        Group-Object -Property Skus, Offer |
+        ForEach-Object { $_.Group | Sort-Object -Property { $_.Version -as [Version] } -Descending | Select-Object -First 1 | Get-AzVmImage } |
+        Where-Object { $_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active' } |
+        ForEach-Object {
+            [AutomatedLab.Azure.AzureOSImage]@{
+                Id               = $_.Id
+                HyperVGeneration = $_.HyperVGeneration
+                Location         = $_.Location
+                Offer            = $_.Offer
+                PublisherName    = $_.PublisherName
+                Skus             = $_.Skus
+                Version          = $_.Version
+            }
+        }
+    }
+
     $azLocation = Get-AzLocation | Where-Object { $_.DisplayName -eq $DisplayName -or $_.Location -eq $LocationName }
-    if (-not $azLocation)
-    {
+    if (-not $azLocation) {
         Write-ScreenInfo -Type Error -Message "No location found matching DisplayName '$DisplayName' or Name '$LocationName'"
     }
     $publishers = Get-AzVMImagePublisher -Location $azLocation.Location
     
-    # For each publisher, get latest image AND REQUEST THAT SPECIFIC IMAGE to be able to see the Hyper-V generation. Marvelous.
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftWindowsServer' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    # Server
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftWindowsServer'
 
     # Linux
     # Ubuntu - official
-    $publishers |
-    Where-Object PublisherName -eq 'Canonical' |
-    Get-AzVMImageOffer |
-    Where-Object Offer -match '0001-com-ubuntu-server-\w+$' |
-    Get-AzVMImageSku |
-    Where-Object Skus -notmatch 'arm64' |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'Canonical'
 
     # RedHat - official
-    $publishers |
-    Where-Object PublisherName -eq 'RedHat' |
-    Get-AzVMImageOffer |
-    Where-Object Offer -eq 'RHEL' |
-    Get-AzVMImageSku |
-    Where-Object Skus -notmatch '(RAW|LVM|CI)' |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'RedHat' | Where-Object Skus -notmatch '(RAW|LVM|CI)'
 
-    # CentOS - Roguewave, sounds slightly suspicious
-    $publishers |
-    Where-Object PublisherName -eq 'OpenLogic' |
-    Get-AzVMImageOffer |
-    Where-Object Offer -eq CentOS |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    # CentOS
+    Get-Skus -Publishers $publishers -PublisherName 'OpenLogic'
 
     # Kali
-    $publishers |
-    Where-Object PublisherName -eq 'Kali-Linux' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'Kali-Linux'
 
     # Desktop
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftWindowsDesktop' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftWindowsDesktop'
 
     # SQL
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftSQLServer' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Where-Object Skus -in 'Standard','Enterprise' |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftSQLServer'
 
     # VisualStudio
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftVisualStudio' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Where-Object Offer -eq 'VisualStudio' |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftVisualStudio'
 
     # Client OS
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftVisualStudio' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Where-Object Offer -eq 'Windows' |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftVisualStudio'
 
     # Sharepoint 2013 and 2016
-    $publishers |
-    Where-Object PublisherName -eq 'MicrosoftSharePoint' |
-    Get-AzVMImageOffer |
-    Get-AzVMImageSku |
-    Get-AzVMImage |
-    Where-Object Offer -eq 'MicrosoftSharePointServer' |
-    Group-Object -Property Skus, Offer |
-    ForEach-Object { $_.Group | Sort-Object -Property {$_.Version -as [Version]} -Descending | Select-Object -First 1 | Get-AzVmImage } |
-    Where-Object {$_.PurchasePlan -eq $null -and $_.ImageDeprecationStatus.ImageState -eq 'Active'}
+    Get-Skus -Publishers $publishers -PublisherName 'MicrosoftSharePoint' | Where-Object Offer -eq 'MicrosoftSharePointServer'
 }

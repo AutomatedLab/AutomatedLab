@@ -82,6 +82,22 @@ namespace AutomatedLab.Azure
                     return "Windows Server 2022 Datacenter";
                 case "2022-datacenter-g2_microsoftwindowsserver":
                     return "Windows Server 2022 Datacenter (Desktop Experience)";
+                case "2025-datacenter-azure-edition_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter (Desktop Experience)";
+                case "2025-datacenter-azure-edition-core_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-azure-edition-core-smalldisk_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-azure-edition-smalldisk_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter (Desktop Experience)";
+                case "2025-datacenter-core_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-core-g2_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-core-smalldisk_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-core-smalldisk-g2_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter";
                 case "23h2-datacenter-core_microsoftwindowsserver":
                     return "Windows Server 2022 Datacenter";
                 case "23h2-datacenter-core-g2_microsoftwindowsserver":
@@ -192,6 +208,32 @@ namespace AutomatedLab.Azure
                     return "Red Hat Enterprise Linux 9.3";
                 case "9_4_redhat":
                     return "Red Hat Enterprise Linux 9.4";
+                case "9_5_RedHat":
+                    return "Red Hat Enterprise Linux 9.5";
+                case "9_6_RedHat":
+                    return "Red Hat Enterprise Linux 9.6";
+                case "9_7_RedHat":
+                    return "Red Hat Enterprise Linux 9.7";
+                case "9_8_RedHat":
+                    return "Red Hat Enterprise Linux 9.8";
+                case "9_8-gen2_RedHat":
+                    return "Red Hat Enterprise Linux 9.8";
+                case "9_9_RedHat":
+                    return "Red Hat Enterprise Linux 9.9";
+                case "9_9-gen2_RedHat":
+                    return "Red Hat Enterprise Linux 9.9";
+                case "10_0_RedHat":
+                    return "Red Hat Enterprise Linux 10.0";
+                case "10_1_RedHat":
+                    return "Red Hat Enterprise Linux 10.1";
+                case "10_2_RedHat":
+                    return "Red Hat Enterprise Linux 10.2";
+                case "10_2-gen2_RedHat":
+                    return "Red Hat Enterprise Linux 10.2";
+                case "10_3_RedHat":
+                    return "Red Hat Enterprise Linux 10.3";
+                case "10_3-gen2_RedHat":
+                    return "Red Hat Enterprise Linux 10.3";
                 case "6.10_openlogic":
                     return "CentOS 6.10";
                 case "6.9_openlogic":
@@ -363,6 +405,10 @@ namespace AutomatedLab.Azure
                 case "win11-24h2-ent_microsoftwindowsdesktop":
                     return "Windows 11 Enterprise";
                 case "win11-24h2-pro_microsoftwindowsdesktop":
+                    return "Windows 11 Pro";
+                case "win11-26h2-ent_MicrosoftWindowsDesktop":
+                    return "Windows 11 Enterprise";
+                case "win11-26h2-pro_microsoftwindowsdesktop":
                     return "Windows 11 Pro";
                 default:
                     return string.Empty;
