@@ -98,6 +98,10 @@ namespace AutomatedLab.Azure
                     return "Windows Server 2025 Datacenter";
                 case "2025-datacenter-core-smalldisk-g2_MicrosoftWindowsServer":
                     return "Windows Server 2025 Datacenter";
+                case "2025-datacenter-g2_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter (Desktop Experience)";
+                case "2025-datacenter-smalldisk_MicrosoftWindowsServer":
+                    return "Windows Server 2025 Datacenter (Desktop Experience)";
                 case "23h2-datacenter-core_microsoftwindowsserver":
                     return "Windows Server 2022 Datacenter";
                 case "23h2-datacenter-core-g2_microsoftwindowsserver":
