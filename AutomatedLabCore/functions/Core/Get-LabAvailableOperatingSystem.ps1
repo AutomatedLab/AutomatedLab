@@ -71,11 +71,12 @@
         
         $type = Get-Type -GenericType AutomatedLab.ListXmlStore -T AutomatedLab.OperatingSystem
         $osList = New-Object $type
-        [Automatedlab.AzureOSImage[]]$skus = (Get-LabAzureAvailableSku -Location $Location)
+        $skus = Get-LabAzureAvailableSku -Location $Location
 
         foreach ($sku in $skus)
         {
             $azureOs = [AutomatedLab.OperatingSystem]::new($sku.AutomatedLabOperatingSystemName)
+            $azureOs.Edition = "{0}-{1}-{2}" -f $sku.Skus, $sku.Offer, $sku.PublisherName
             if (-not $azureOs.OperatingSystemName) { continue }
 
             $osList.Add($azureOs )
