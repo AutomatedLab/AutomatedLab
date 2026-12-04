@@ -424,6 +424,9 @@ Function Test-MailboxPath {
 
 $ucmaDownloadLink = 'http://download.microsoft.com/download/2/C/4/2C47A5C1-A1F3-4843-B9FE-84C0032C61EC/UcmaRuntimeSetup.exe'
 $exchangeDownloadLink = Get-LabConfigurationItem -Name Exchange2013DownloadUrl
+if ([string]::IsNullOrWhiteSpace($exchangeDownloadLink)) {
+    Write-ScreenInfo -Type Error -Message "No Exchange 2013 Download Link available. Please provide one using `"Set-PSFConfig AutomatedLab.Exchange2013DownloadUrl -Value 'the link' -PassThru | Register-PSFConfig`""
+}
 $vcRedistDownloadLink = 'http://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x64.exe'
 $dotnetDownloadLink = Get-LabConfigurationItem -Name dotnet48DownloadLink
 
