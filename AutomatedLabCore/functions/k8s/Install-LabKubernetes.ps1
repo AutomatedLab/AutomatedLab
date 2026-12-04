@@ -24,7 +24,10 @@ function Install-LabKubernetes {
     - Networking, Storage, Container Runtime uses simple defaults containerd, nfs, bridge-networking
 
     To Dos:
-    - Validators! Need to check for uneven CP count and uneven etcd count once supported
+    - Validators!
+        - check for uneven CP count and uneven etcd count once supported
+        - Check ClusterCidr/ServiceCLusterIpRange collision with Lab Network
+        - LInux only check...
 
     Future improvements:
     - Custom csi, cni, cri, prepared already with install snippets
@@ -218,8 +221,18 @@ L  = Seattle
     }
 
     Write-ScreenInfo "Preparing software packages"
-    Invoke-LabCommand -ComputerName $machines -ScriptBlock {
-        $null = New-Item -ItemType Directory -Path /var/lib/kubelet/ 
+    Invoke-LabCommand -ActivityName 'Package installation' -ComputerName $machines -ScriptBlock {
+        $folders = @(
+            '/etc/cni/net.d'
+            '/opt/cni/bin'
+            '/var/lib/kubelet'
+            '/var/lib/kube-proxy'
+            '/var/lib/kubernetes'
+            '/var/run/kubernetes'
+            '/etc/containerd/'
+        )
+ 
+        $null = New-Item -ItemType Directory -Force -Path $folders
 
         if (Get-Command dnf -ErrorAction SilentlyContinue) {
             sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap socat conntrack ipset kmod
@@ -270,15 +283,11 @@ L  = Seattle
             $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
 
             Copy-LabFileItem -Path $caCertPath, $nodeCertPath, $nodeKeyPath  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
-            Invoke-LabCommand $machine -Variable (Get-Variable machine) {
-                mv /var/lib/kubelet/$($machine.Name).crt /var/lib/kubelet/kubelet.crt
-                mv /var/lib/kubelet/$($machine.Name).key /var/lib/kubelet/kubelet.key
-            } -Retries 0
+            Invoke-LabCommand -ActivityName 'Kubelet Certificate provisioning' $machine -Variable (Get-Variable machine) {
+                Move-Item /var/lib/kubelet/$($machine.Name).crt /var/lib/kubelet/kubelet.crt -Force
+                Move-Item /var/lib/kubelet/$($machine.Name).key /var/lib/kubelet/kubelet.key -Force
+            } -NoDisplay
             continue
-        }
-
-        Invoke-LabCommand $machine {
-            $null = New-Item -ItemType Directory -Path '/var/lib/kubernetes', '/etc/etcd' -Force
         }
 
         [System.Text.StringBuilder]$apiServer = $caConfApiTemplate
@@ -302,54 +311,114 @@ L  = Seattle
             Remove-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -ErrorAction SilentlyContinue
             Rename-Item "/var/lib/kubernetes/$($machine.Name).crt" -NewName kube-api-server.crt
             Rename-Item "/var/lib/kubernetes/$($machine.Name).key" -NewName kube-api-server.key
-        }
+        } -NoDisplay
     }
 
-    $versions = $machines | Foreach-Object {
-        $v = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['Version']
+    $versions = $machines | Group-Object {
+        $v = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['Version'] 
         if ($v) { $v } else { "1.37.2" }
-    } | Sort-Object -Unique
+    } | Sort-Object Name
 
-    # Bootstrap stuff once
+    # Bootstrap stuff
     foreach ($kubernetesVersion in $versions) {
-        [version]$versionFull = $kubernetesVersion
+        [version]$versionFull = $kubernetesVersion.Name
         $versionMajorMinor = '{0}.{1}.0' -f $versionFull.Major, $versionFull.Minor
+        
+        Write-ScreenInfo -Message "Downloading and distributing required binaries for v$versionFull"
+
         foreach ($entry in (Get-LabConfigurationItem -Name KubernetesComponentUrls).GetEnumerator()) {
-            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/"
+            $uri = $entry.Value.Replace('KUBEVERSION_MAJORMINOR', $versionMajorMinor.ToString()).Replace('KUBEVERSION', $versionFull.ToString())
+            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/"
             $null = New-Item -ItemType Directory -Path $destination -Force -ErrorAction SilentlyContinue
-            $theFile = Get-LabInternetFile -Uri $entry.Value.Replace('KUBEVERSION_MAJORMINOR', $versionMajorMinor.ToString()).Replace('KUBEVERSION', $versionFull.ToString()) -Path $destination -PassThru
-            Copy-LabFileItem -ComputerName $machines -Path $theFile.FullName -DestinationFolderPath '/usr/local/bin'
+            $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
+            Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $theFile.FullName -DestinationFolderPath '/usr/local/bin'
         }
 
         foreach ($entry in (Get-LabConfigurationItem -Name KubernetesVersionedComponentUrls).GetEnumerator()) {
-            [version]$versionFull = $kubernetesVersion
-            $versionMajorMinor = '{0}.{1}.0' -f $versionFull.Major, $versionFull.Minor
-            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/"
+            $uri = $entry.Value.Uri.Replace('KUBEVERSION_MAJORMINOR', $versionMajorMinor.ToString()).Replace('KUBEVERSION', $versionFull.ToString())
+            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/"
             $null = New-Item -ItemType Directory -Path $destination -Force -ErrorAction SilentlyContinue
-            $theFile = Get-LabInternetFile -Uri $entry.Value.Uri -Path $destination -PassThru
+            $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
+
             if ($entry.Value.Decompress) {
                 Expand-Archive -Path $theFile.FullName -DestinationPath $destination -Force
+            }
+
+            if ($entry.Value.DecompressOnVm) {
+                Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $theFile.FullName -DestinationFolderPath '/tmp'
+                Invoke-LabCommand -ActivityName "Decompressing $($theFile.FileName)" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock {
+                    $destination = New-TemporaryDirectory -Prefix al
+                    tar -xzf "/tmp/$($theFile.FileName)" -C $destination
+                } -NoDisplay
+            }
+
+            if ($entry.Value.PostScript -is [scriptblock]) {
+                Invoke-LabCommand -ActivityName "Running $($theFile.FileName) untar postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
+                Invoke-LabCommand -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
+                    Remove-Item $destination -Recurse -Force
+                    chmod +x /usr/local/bin/*
+                    chown root:root /usr/local/bin/*
+                } -NoDisplay
             }
         }
     }
 
-    $groups = $machines | Group-Object { ($_.Roles| Where-Object Name -eq 'Kubernetes').Properties['NodeRole'] } -AsHashTable -AsString
+    $groups = $machines | Group-Object { ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['NodeRole'] } -AsHashTable -AsString
 
-    Write-ScreenInfo "Copying files to nodes"
-    downloads/controller/kube-apiserver \
-    downloads/controller/kube-controller-manager \
-    downloads/controller/kube-scheduler \
-    downloads/client/kubectl
-
+    Write-ScreenInfo "Installing Kubernetes Control Plane"
     foreach ($machine in $groups['ControlPlane']) {
         $roleParams = ($machine.Roles | Where-Object Name -eq 'Kubernetes').Properties
-        $kubernetesVersion = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['Version']
+        $clusterName = $roleParams['ClusterName']
+        $clusterCidr = $roleParams['ClusterCidr']
+        if (-not $clusterCidr) {
+            $clusterCidr = '10.200.0.0/16'
+        }
+        $serviceClusterIpRange = $roleParams['ServiceClusterIpRange'] 
+        if (-not $serviceClusterIpRange) {
+            $serviceClusterIpRange = '10.32.0.0/24'
+        }
+        if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
+        $commands = Get-LabConfigurationItem -Name KubernetesInstallationSnippets
+        $systemdTemplates = Get-LabConfigurationItem -Name KubernetesSystemdTemplates
+        $kubernetesVersion = $roleParams['Version']
         if ($kubernetesVersion) { $kubernetesVersion } else { "1.37.2" }
         $first = $groups['ControlPlane'][0]
 
-        Write-ScreenInfo -Message "Sharing out NFS folder for Kubernetes cluster on $first"
+        Invoke-LabCommand -ActivityName 'Creating Control Plane folders' $machine {
+            $null = New-Item -ItemType Directory -Path '/etc/kubernetes/config', '/etc/etcd', '/var/lib/etcd' -Force
+            chmod 700 /var/lib/etcd
+            Copy-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -Destination /etc/etcd
+            if (Get-Command restorecon -ErrorAction SilentlyContinue) {
+                restorecon -RFvv /usr/local/bin
+            }
+            @'
+kind: EncryptionConfiguration
+apiVersion: apiserver.config.k8s.io/v1
+resources:
+  - resources:
+      - secrets
+    providers:
+      - aescbc:
+          keys: # Secret is "automatedlabk8s"
+            - name: key1
+              secret: YXV0b21hdGVkbGFiazhzCg==
+      - identity: {}
+'@ | Set-Content /var/lib/kubernetes/encryption-config.yaml
+
+            @'
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+clientConnection:
+  kubeconfig: "/var/lib/kubernetes/kube-scheduler.kubeconfig"
+leaderElection:
+  leaderElect: true
+'@ | Set-Content /var/lib/kubernetes/kube-scheduler.yaml
+        } -NoDisplay
+
+        Write-ScreenInfo -Type Verbose -Message "Sharing out NFS folder for Kubernetes cluster on $first"
         if ($machine.Name -eq $first.Name) {
-            Invoke-LabCommand -ComputerName $first -ScriptBlock {
+            Invoke-LabCommand -ActivityName 'Sharing NFS volume' -ComputerName $first -ScriptBlock {
+
                 if (Get-Command dnf -ErrorAction SilentlyContinue) {
                     sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap
                     firewall-cmd --permanent --add-service=nfs
@@ -365,24 +434,88 @@ L  = Seattle
                     systemctl enable --now nfs-server.service
                 }
 
-                mkdir /opt/clusterstorage
-                Add-Content -Path /etc/exports -Value '/opt/clusterstorage/ *(rw,sync,no_root_squash,subtree_check)'
+                $null = New-Item -Force -ItemType Directory -Path /opt/clusterstorage
+                if ((Get-Content -Raw /etc/exports) -notlike '*/opt/clusterstorage/*' ) {
+                    Add-Content -Path /etc/exports -Value '/opt/clusterstorage/ *(rw,sync,no_root_squash,subtree_check)'
+                }
                 sudo exportfs -ra
             } -NoDisplay
         }
 
-        Write-ScreenInfo "Boostrapping etcd"
-        Copy-LabFileItem -ComputerName $machine -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/etcd", "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/etcdctl" -DestinationFolderPath /usr/local/bin/
+        Write-ScreenInfo -Type Verbose -Message "Boostrapping etcd"
+        $etcdContent = $systemdTemplates.etcd
+        Invoke-LabCommand -Variable (Get-Variable etcdContent) -ActivityName 'Deploying etcd unit' -ComputerName $machine -ScriptBlock {
+            $etcdContent | Set-Content /etc/systemd/system/etcd.service
+            systemctl daemon-reload
+            systemctl enable etcd
+            systemctl start etcd
+        } -NoDisplay
         
-        Write-ScreenInfo "Installing Kubernetes Control Plane"
+        Invoke-LabCommand -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
+            kubectl config set-cluster $clusterName  --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
+            kubectl config set-credentials system:kube-controller-manager --client-certificate=/var/lib/kubernetes/kube-controller-manager.crt --client-key=/var/lib/kubernetes/kube-controller-manager.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=system:kube-controller-manager  --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
+            kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
+
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+            kubectl config set-credentials system:kube-scheduler --client-certificate=/var/lib/kubernetes/kube-scheduler.crt --client-key=kube-scheduler.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=system:kube-scheduler --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+            kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://127.0.0.1:6443 --kubeconfig=$HOME/admin.kubeconfig
+            kubectl config set-credentials admin --client-certificate=/var/lib/kubernetes/admin.crt --client-key=/var/lib/kubernetes/admin.key --embed-certs=true --kubeconfig=$HOME/admin.kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=admin --kubeconfig=$HOME/admin.kubeconfig
+            kubectl config use-context default --kubeconfig=$HOME/admin.kubeconfig
+
+            $systemdTemplates.apiserver | Set-Content /etc/systemd/system/kube-apiserver.service
+            $systemdTemplates.controllermanager.Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange) | Set-Content /etc/systemd/system/kube-controller-manager.service
+            $systemdTemplates.scheduler | Set-Content /etc/systemd/system/kube-scheduler.service
+
+            systemctl daemon-reload
+            systemctl enable kube-apiserver kube-controller-manager kube-scheduler
+            systemctl start kube-apiserver kube-controller-manager kube-scheduler
+
+            @'
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  annotations:
+    rbac.authorization.kubernetes.io/autoupdate: "true"
+  labels:
+    kubernetes.io/bootstrapping: rbac-defaults
+  name: system:kube-apiserver-to-kubelet
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - nodes/proxy
+      - nodes/stats
+      - nodes/log
+      - nodes/spec
+      - nodes/metrics
+    verbs:
+      - "*"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: system:kube-apiserver
+  namespace: ""
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:kube-apiserver-to-kubelet
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: kubernetes
+'@ | Set-Content kube-apiserver-to-kubelet.yaml
+            kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig
+        } -NoDisplay
 
 
-        Write-ScreenInfo "Enabling NFS StorageClass"
-        Invoke-LabCommand $machine {
-            helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
-            helm repo update
-            helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
-        } -Variable (Get-Variable first) -NoDisplay
+        Write-ScreenInfo -Type Verbose -Message "Enabling NFS StorageClass"
+        Invoke-LabCommand $machine $commands.Csi -Variable (Get-Variable first) -NoDisplay
         <#
         for host in node-0 node-1; do
   ssh root@${host} mkdir /var/lib/kubelet/

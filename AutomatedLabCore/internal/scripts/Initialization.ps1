@@ -428,45 +428,101 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesComponentUrls -Value @{
     scheduler         = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-scheduler'
     proxy             = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-proxy'
     kubelet           = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kubelet'
-} -Initialize -Description 'Kubernetes Components. No reason to change this.' -Hidden
+} -Initialize -Description 'Kubernetes Components. No reason to change this. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37' -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value @{
     etcd     = @{
         Uri            = 'https://github.com/etcd-io/etcd/releases/download/v3.7.3/etcd-v3.7.3-linux-amd64.tar.gz'
         Decompress     = $false
         DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/*/etcdutl /usr/local/bin
+            mv $destination/*/etcdctl /usr/local/bin
+            mv $destination/*/etcd /usr/local/bin
+        }
     }
     cri      = @{
         Uri            = 'https://github.com/containerd/containerd/releases/download/v2.4.2/containerd-2.4.2-linux-amd64.tar.gz'
         Decompress     = $false
         DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/bin/* /usr/local/bin
+        }
     }
     critools = @{
         Uri            = 'https://github.com/kubernetes-sigs/cri-tools/releases/download/vKUBEVERSION_MAJORMINOR/crictl-vKUBEVERSION_MAJORMINOR-linux-amd64.tar.gz'
         Decompress     = $false
         DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/crictl /usr/local/bin/
+        }
     }
     cni      = @{
         Uri            = 'https://github.com/containernetworking/plugins/releases/download/v1.10.0/cni-plugins-linux-amd64-v1.10.0.tgz'
         Decompress     = $false
         DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/* /opt/cni/bin/
+        }
     }
-    csi      = @{
-        Uri        = 'https://github.com/kubernetes-csi/csi-driver-smb/archive/refs/tags/v1.20.4.zip'
-        Decompress = $true
-    }
+    # csi      = @{
+    #     Uri        = 'https://github.com/kubernetes-csi/csi-driver-smb/archive/refs/tags/v1.20.4.zip'
+    #     Decompress = $true
+    # }
     helm     = @{
         Uri            = 'https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz'
         Decompress     = $false
         DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/*/helm /usr/local/bin
+        }
     }
-} -Description "Versioned URLs for etcd, cri, cni, csi"
+} -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
 Set-PSFConfig -Module AutomatedLab -Name KubernetesInstallationSnippets -Value @{
     etcd = {}
     cri  = {}
     cni  = {}
-    csi  = {}
+    csi  = {
+        # SMB
+        curl -skSL https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy/install-driver.sh | bash -s v1.20.4 --
+
+        # NFS
+        helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
+        helm repo update
+        helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
+    }
     helm = {}
-} -Description "Meant for non-standard stuff like cri, cni and csi." -Initialize
+} -Description "Meant for non-standard stuff like cri, cni and csi." -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {} -Description "Cluster Storage Configuration script" -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
+    @'
+{
+  "cniVersion": "1.1.0",
+  "name": "bridge",
+  "type": "bridge",
+  "bridge": "cni0",
+  "isGateway": true,
+  "ipMasq": true,
+  "ipam": {
+    "type": "host-local",
+    "ranges": [
+      [{"subnet": "SUBNET"}]
+    ],
+    "routes": [{"dst": "0.0.0.0/0"}]
+  }
+}
+'@ | Set-Content /etc/cni/net.d/10-bridge.conf
+    @'
+{
+  "cniVersion": "1.1.0",
+  "name": "lo",
+  "type": "loopback"
+}
+'@ | Set-Content /etc/cni/net.d/99-loopback.conf
+    modprobe br-netfilter
+    if ((Get-Content -Raw -Path /etc/modules-load.d/modules.conf -ErrorAction SilentlyContinue) -notmatch 'br-netfilter') {
+        Add-Content -Value "br-netfilter" -Path /etc/modules-load.d/modules.conf
+    }
+} -Description "Cluster Network Configuration script" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesSystemdTemplates -Value @{
     cri               = @"
 [Unit]
@@ -619,7 +675,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-}
+} -Initialize -Hidden
 
 # Validation
 Set-PSFConfig -Module AutomatedLab -Name ValidationSettings -Value @{
@@ -1306,9 +1362,6 @@ ECDSA_P384#Microsoft Smart Card Key Storage Provider =>'sha256','sha384','sha512
             Version               = '[string] Version to use, defaults to 1.37.2'
             ClusterName           = '[string] Name of the cluster. Defaults to "kubernetes"'
             NodeRole              = '[string] Node role. Either ControlPlane or Worker. Might be extended for future use such as etcd, ...'
-            CriType               = '[string] Container Runtime Interface, currently only containerd is supported'
-            CniType               = '[string] Cluster Network Interface, currently only Bridge is supported'
-            CsiType               = '[string] Cluster Storage Interface, currently only SMB is supported'
             ServiceClusterIpRange = '[string] Cluster-internal communications. Defaults to 10.32.0.0/24'
             ClusterCidr           = '[string] Pod IP Range. Defaults to 10.200.0.0/16'
         }
