@@ -377,7 +377,7 @@ L  = Seattle
         if (-not $serviceClusterIpRange) {
             $serviceClusterIpRange = '10.32.0.0/24'
         }
-        if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
+        if ($null -eq $clusterName) { $clusterName = 'kubernetes' }
         $kubernetesVersion = $roleParams['Version']
         if ($kubernetesVersion) { $kubernetesVersion } else { "1.37.2" }
         $first = $groups['ControlPlane'][0]
@@ -534,10 +534,10 @@ subjects:
         if (-not $serviceClusterIpRange) {
             $serviceClusterIpRange = '10.32.0.0/24'
         }
-        if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
+        if ($null -eq $clusterName) { $clusterName = 'kubernetes' }
         $controlPlanes = $groups['ControlPlane'] | Where-Object {
             $cName = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['ClusterName']
-            if ($null -eq $cName) { $cName = 'automatedlab' }
+            if ($null -eq $cName) { $cName = 'kubernetes' }
             $cName -eq $clusterName
         }
         $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content

@@ -596,23 +596,24 @@
             }
         }
 
+
         $kubeRole = $roles | Where-Object Name -eq Kubernetes
         if ($kubeRole) {
+            if (-not $kubeRole.Properties.ContainsKey('Version'))
+            {
+                $kubeRole.Properties.Add('Version', '1.37.2')
+            }
             if (-not $kubeRole.Properties.ContainsKey('ClusterName'))
             {
                 $kubeRole.Properties.Add('ClusterName', 'kubernetes')
             }
-            if (-not $kubeRole.Properties.ContainsKey('CriType'))
+            if (-not $kubeRole.Properties.ContainsKey('ClusterCidr'))
             {
-                $kubeRole.Properties.Add('CriType', 'crio')
+                $kubeRole.Properties.Add('ClusterCidr', '10.200.0.0/16')
             }
-            if (-not $kubeRole.Properties.ContainsKey('CniType'))
+            if (-not $kubeRole.Properties.ContainsKey('ServiceClusterIpRange'))
             {
-                $kubeRole.Properties.Add('CniType', 'calico')
-            }
-            if (-not $kubeRole.Properties.ContainsKey('CsiType'))
-            {
-                $kubeRole.Properties.Add('CsiType', 'smb')
+                $kubeRole.Properties.Add('ServiceClusterIpRange', '10.32.0.0/24')
             }
         }
 
