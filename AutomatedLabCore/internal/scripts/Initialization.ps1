@@ -477,22 +477,15 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
         }
     }
 } -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
-Set-PSFConfig -Module AutomatedLab -Name KubernetesInstallationSnippets -Value @{
-    etcd = {}
-    cri  = {}
-    cni  = {}
-    csi  = {
-        # SMB
-        curl -skSL https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy/install-driver.sh | bash -s v1.20.4 --
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
+    # SMB
+    curl -skSL https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy/install-driver.sh | bash -s v1.20.4 --
 
-        # NFS
-        helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
-        helm repo update
-        helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
-    }
-    helm = {}
-} -Description "Meant for non-standard stuff like cri, cni and csi." -Initialize -Hidden
-Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {} -Description "Cluster Storage Configuration script" -Initialize -Hidden
+    # NFS
+    helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
+    helm repo update
+    helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
+} -Description "Cluster Storage Configuration script" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
     @'
 {
@@ -522,9 +515,36 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
     if ((Get-Content -Raw -Path /etc/modules-load.d/modules.conf -ErrorAction SilentlyContinue) -notmatch 'br-netfilter') {
         Add-Content -Value "br-netfilter" -Path /etc/modules-load.d/modules.conf
     }
+
+    $kubeConfCurrent = Get-Content -Raw -Path /etc/sysctl.d/kubernetes.conf
+    if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-iptables = 1*') {
+        "net.bridge.bridge-nf-call-iptables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
+    }
+    if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-ip6tables = 1*') {
+        "net.bridge.bridge-nf-call-ip6tables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
+    }
+    sysctl -p /etc/sysctl.d/kubernetes.conf
 } -Description "Cluster Network Configuration script" -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCriSnippet -Value {
+    @'
+version = 2
+
+[plugins."io.containerd.grpc.v1.cri"]
+  [plugins."io.containerd.grpc.v1.cri".containerd]
+    snapshotter = "overlayfs"
+    default_runtime_name = "runc"
+  [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+    runtime_type = "io.containerd.runc.v2"
+  [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+    SystemdCgroup = true
+[plugins."io.containerd.grpc.v1.cri".cni]
+  bin_dir = "/opt/cni/bin"
+  conf_dir = "/etc/cni/net.d"
+'@ | Set-Content -Path /etc/containerd/config.toml
+} -Description "Cluster Runtime Configuration script" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesSystemdTemplates -Value @{
     cri               = @"
+#daemonname:containerd
 [Unit]
 Description=containerd container runtime
 Documentation=https://containerd.io
@@ -546,6 +566,7 @@ LimitCORE=infinity
 WantedBy=multi-user.target
 "@
     etcd              = @"
+#daemonname:etcd
 [Unit]
 Description=etcd
 Documentation=https://github.com/etcd-io/etcd
@@ -568,7 +589,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 "@
-    apiserver         = @'
+    KubeApiserver         = @'
+#daemonname:kube-apiserver
 [Unit]
 Description=Kubernetes API Server
 Documentation=https://github.com/kubernetes/kubernetes
@@ -593,7 +615,7 @@ ExecStart=/usr/local/bin/kube-apiserver \
   --runtime-config='api/all=true' \
   --service-account-key-file=/var/lib/kubernetes/service-accounts.crt \
   --service-account-signing-key-file=/var/lib/kubernetes/service-accounts.key \
-  --service-account-issuer=https://server.kubernetes.local:6443 \
+  --service-account-issuer=https://FIRSTCONTROLPLANEFQDN:6443 \
   --service-node-port-range=30000-32767 \
   --tls-cert-file=/var/lib/kubernetes/kube-api-server.crt \
   --tls-private-key-file=/var/lib/kubernetes/kube-api-server.key \
@@ -604,7 +626,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-    controllermanager = @'
+    KubeControllerManager = @'
+#daemonname:kube-controller-manager
 [Unit]
 Description=Kubernetes Controller Manager
 Documentation=https://github.com/kubernetes/kubernetes
@@ -628,7 +651,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-    proxy             = @'
+    KubeProxy             = @'
+#daemonname:kube-proxy
 [Unit]
 Description=Kubernetes Kube Proxy
 Documentation=https://github.com/kubernetes/kubernetes
@@ -642,7 +666,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-    scheduler         = @'
+    KubeScheduler         = @'
+#daemonname:kube-scheduler
 [Unit]
 Description=Kubernetes Scheduler
 Documentation=https://github.com/kubernetes/kubernetes
@@ -657,7 +682,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-    kubelet           = @'
+    Kubelet           = @'
+#daemonname:kubelet
 [Unit]
 Description=Kubernetes Kubelet
 Documentation=https://github.com/kubernetes/kubernetes
@@ -676,6 +702,51 @@ RestartSec=5
 WantedBy=multi-user.target
 '@
 } -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesKubeConfigs -Value @{
+    KubeProxy     = @'
+    kind: KubeProxyConfiguration
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+clientConnection:
+  kubeconfig: "/var/lib/kube-proxy/kubeconfig"
+mode: "iptables"
+clusterCIDR: "CLUSTERCIDR"
+'@
+    KubeScheduler = @'
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+clientConnection:
+  kubeconfig: "/var/lib/kubernetes/kube-scheduler.kubeconfig"
+leaderElection:
+  leaderElect: true
+'@
+    Kubelet       = @'
+kind: KubeletConfiguration
+apiVersion: kubelet.config.k8s.io/v1beta1
+address: "0.0.0.0"
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    enabled: true
+  x509:
+    clientCAFile: "/var/lib/kubelet/ca.crt"
+authorization:
+  mode: Webhook
+cgroupDriver: systemd
+containerRuntimeEndpoint: "unix:///var/run/containerd/containerd.sock"
+enableServer: true
+failSwapOn: false
+maxPods: 16
+memorySwap:
+  swapBehavior: NoSwap
+port: 10250
+resolvConf: "/etc/resolv.conf"
+registerNode: true
+runtimeRequestTimeout: "15m"
+tlsCertFile: "/var/lib/kubelet/kubelet.crt"
+tlsPrivateKeyFile: "/var/lib/kubelet/kubelet.key"
+'@
+}
 
 # Validation
 Set-PSFConfig -Module AutomatedLab -Name ValidationSettings -Value @{

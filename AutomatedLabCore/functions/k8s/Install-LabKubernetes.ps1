@@ -378,19 +378,27 @@ L  = Seattle
             $serviceClusterIpRange = '10.32.0.0/24'
         }
         if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
-        $commands = Get-LabConfigurationItem -Name KubernetesInstallationSnippets
-        $systemdTemplates = Get-LabConfigurationItem -Name KubernetesSystemdTemplates
         $kubernetesVersion = $roleParams['Version']
         if ($kubernetesVersion) { $kubernetesVersion } else { "1.37.2" }
         $first = $groups['ControlPlane'][0]
 
-        Invoke-LabCommand -ActivityName 'Creating Control Plane folders' $machine {
+        $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
+        $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
+        foreach ($key in $kubeConfigs.Keys) {
+            $kubeConfigs[$key] = $kubeConfigs[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('FIRSTCONTROLPLANEFQDN', $first.Fqdn)
+        }
+        foreach ($key in $systemdTemplates.Keys) {
+            $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('FIRSTCONTROLPLANEFQDN', $first.Fqdn)
+        }
+
+        Invoke-LabCommand -Variable (Get-Variable kubeConfigs) -ActivityName 'Creating Control Plane folders' $machine {
             $null = New-Item -ItemType Directory -Path '/etc/kubernetes/config', '/etc/etcd', '/var/lib/etcd' -Force
             chmod 700 /var/lib/etcd
             Copy-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -Destination /etc/etcd
             if (Get-Command restorecon -ErrorAction SilentlyContinue) {
                 restorecon -RFvv /usr/local/bin
             }
+            # Hardcoded and required in all clusters.
             @'
 kind: EncryptionConfiguration
 apiVersion: apiserver.config.k8s.io/v1
@@ -405,14 +413,7 @@ resources:
       - identity: {}
 '@ | Set-Content /var/lib/kubernetes/encryption-config.yaml
 
-            @'
-apiVersion: kubescheduler.config.k8s.io/v1
-kind: KubeSchedulerConfiguration
-clientConnection:
-  kubeconfig: "/var/lib/kubernetes/kube-scheduler.kubeconfig"
-leaderElection:
-  leaderElect: true
-'@ | Set-Content /var/lib/kubernetes/kube-scheduler.yaml
+            $kubeConfigs.KubeScheduler | Set-Content /var/lib/kubernetes/kube-scheduler.yaml
         } -NoDisplay
 
         Write-ScreenInfo -Type Verbose -Message "Sharing out NFS folder for Kubernetes cluster on $first"
@@ -467,9 +468,9 @@ leaderElection:
             kubectl config set-context default --cluster=$clusterName --user=admin --kubeconfig=$HOME/admin.kubeconfig
             kubectl config use-context default --kubeconfig=$HOME/admin.kubeconfig
 
-            $systemdTemplates.apiserver | Set-Content /etc/systemd/system/kube-apiserver.service
-            $systemdTemplates.controllermanager.Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange) | Set-Content /etc/systemd/system/kube-controller-manager.service
-            $systemdTemplates.scheduler | Set-Content /etc/systemd/system/kube-scheduler.service
+            $systemdTemplates.KubeApiserver | Set-Content /etc/systemd/system/kube-apiserver.service
+            $systemdTemplates.KubeControllerManager | Set-Content /etc/systemd/system/kube-controller-manager.service
+            $systemdTemplates.KubeScheduler | Set-Content /etc/systemd/system/kube-scheduler.service
 
             systemctl daemon-reload
             systemctl enable kube-apiserver kube-controller-manager kube-scheduler
@@ -514,31 +515,59 @@ subjects:
         } -NoDisplay
 
 
-        Write-ScreenInfo -Type Verbose -Message "Enabling NFS StorageClass"
-        Invoke-LabCommand $machine $commands.Csi -Variable (Get-Variable first) -NoDisplay
-        <#
-        for host in node-0 node-1; do
-  ssh root@${host} mkdir /var/lib/kubelet/
-
-  scp ca.crt root@${host}:/var/lib/kubelet/
-
-  scp ${host}.crt \
-    root@${host}:/var/lib/kubelet/kubelet.crt
-
-  scp ${host}.key \
-    root@${host}:/var/lib/kubelet/kubelet.key
-done
-
-Copy the appropriate certificates and private keys to the server machine:
-
-scp \
-  ca.key ca.crt \
-  kube-api-server.key kube-api-server.crt \
-  service-accounts.key service-accounts.crt \
-  root@server:~/
-        #>
+        Write-ScreenInfo -Type Verbose -Message "Enabling Cluster Storage"
+        Invoke-LabCommand $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first) -NoDisplay
         
         
     }
-    Write-ScreenInfo "Kubernetes installation jobs submitted. Monitor job status for completion."
+    
+    $clusters = $groups['Worker'] | Group-Object {
+        $n = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['ClusterName'] 
+        if ($n) { $n } else { "automatedlab" }
+    }
+    foreach ($cluster in $clusters) {
+        $roleParams = ($cluster.Group[0].Roles | Where-Object Name -eq 'Kubernetes').Properties
+        $clusterName = $roleParams['ClusterName']
+        $clusterCidr = $roleParams['ClusterCidr']
+        if (-not $clusterCidr) {
+            $clusterCidr = '10.200.0.0/16'
+        }
+        $serviceClusterIpRange = $roleParams['ServiceClusterIpRange'] 
+        if (-not $serviceClusterIpRange) {
+            $serviceClusterIpRange = '10.32.0.0/24'
+        }
+        if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
+        $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
+        $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
+        foreach ($key in $kubeConfigs.Keys) {
+            $kubeConfigs[$key] = $kubeConfigs[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
+        }
+        foreach ($key in $systemdTemplates.Keys) {
+            $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
+        }
+        $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, systemdTemplates
+
+        Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
+        Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable $variables
+        Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
+        Invoke-LabCommand -ActivityName 'Configuring systemd units' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
+            # CRI
+            $service = $systemdTemplates.cri
+            $serviceName = try { [regex]::Matches($service, '#daemonname:(.*)').Groups[1].Value } catch { 'containerd' }
+            $systemdTemplates.cri | Set-Content -Path "/etc/systemd/system/$($serviceName).service"
+
+            # Kubelet
+            $kubeConfigs.Kubelet | Set-Content -Path /var/lib/kubelet/kubelet-config.yaml
+            $systemdTemplates.Kubelet | Set-Content -Path /etc/systemd/system/kubelet.service
+
+            # Kube Proxy
+            $kubeConfigs.KubeProxy | Set-Content -Path /var/lib/kube-proxy/kube-proxy-config.yaml
+            $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
+
+            # Daemons
+            systemctl daemon reload
+            systemctl enable $serviceName kubelet kube-proxy
+            systemctl start $serviceName kubelet kube-proxy
+        }
+    }
 }
