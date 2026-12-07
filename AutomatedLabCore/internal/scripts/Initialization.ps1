@@ -485,9 +485,9 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
     helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
     helm repo update
     helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
-} -Description "Cluster Storage Configuration script" -Initialize -Hidden
+} -Description "Cluster Storage Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
-    @'
+    @"
 {
   "cniVersion": "1.1.0",
   "name": "bridge",
@@ -498,12 +498,12 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
   "ipam": {
     "type": "host-local",
     "ranges": [
-      [{"subnet": "SUBNET"}]
+      [{"subnet": "$($nodeSubnet)"}]
     ],
     "routes": [{"dst": "0.0.0.0/0"}]
   }
 }
-'@ | Set-Content /etc/cni/net.d/10-bridge.conf
+"@ | Set-Content /etc/cni/net.d/10-bridge.conf
     @'
 {
   "cniVersion": "1.1.0",
@@ -524,7 +524,7 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
         "net.bridge.bridge-nf-call-ip6tables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
     }
     sysctl -p /etc/sysctl.d/kubernetes.conf
-} -Description "Cluster Network Configuration script" -Initialize -Hidden
+} -Description "Cluster Network Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCriSnippet -Value {
     @'
 version = 2
@@ -541,7 +541,7 @@ version = 2
   bin_dir = "/opt/cni/bin"
   conf_dir = "/etc/cni/net.d"
 '@ | Set-Content -Path /etc/containerd/config.toml
-} -Description "Cluster Runtime Configuration script" -Initialize -Hidden
+} -Description "Cluster Runtime Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesSystemdTemplates -Value @{
     cri               = @"
 #daemonname:containerd

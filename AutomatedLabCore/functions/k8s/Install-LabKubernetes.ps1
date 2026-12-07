@@ -548,8 +548,14 @@ subjects:
         $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, systemdTemplates
 
         Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
-        Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable $variables
         Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
+        $subnetCounter = 0
+        foreach ($machine in $cluster.Group) {
+            $nodeSubnet = $clusterCidr -replace '(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/\d*', "`$1.`$2.$subnetCounter.`$4/24"
+            Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable ($variables + (Get-Variable nodeSubnet))
+            $subnetCounter++
+        }
+
         Invoke-LabCommand -ActivityName 'Configuring systemd units' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
             # CRI
             $service = $systemdTemplates.cri
