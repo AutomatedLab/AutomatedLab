@@ -517,8 +517,6 @@ subjects:
 
         Write-ScreenInfo -Type Verbose -Message "Enabling Cluster Storage"
         Invoke-LabCommand $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first) -NoDisplay
-        
-        
     }
     
     $clusters = $groups['Worker'] | Group-Object {
@@ -537,6 +535,11 @@ subjects:
             $serviceClusterIpRange = '10.32.0.0/24'
         }
         if ($null -eq $clusterName) { $clusterName = 'automatedlab' }
+        $controlPlanes = $groups['ControlPlane'] | Where-Object {
+            $cName = ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['ClusterName']
+            if ($null -eq $cName) { $cName = 'automatedlab' }
+            $cName -eq $clusterName
+        }
         $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
         $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
         foreach ($key in $kubeConfigs.Keys) {
@@ -550,13 +553,26 @@ subjects:
         Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
         Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
         $subnetCounter = 0
+        $nodeRoutes = @{}
         foreach ($machine in $cluster.Group) {
             $nodeSubnet = $clusterCidr -replace '(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/\d*', "`$1.`$2.$subnetCounter.`$4/24"
+            $nodeIp = $machine.IpV4Address
+            $nodeRoutes[$machine.Name] = "ip route add $nodeSubnet via $nodeIp"
             Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable ($variables + (Get-Variable nodeSubnet))
+            Invoke-LabCommand -ActivityName 'Configuring Control Plane routes' -Variable (Get-Variable nodeSubnet, nodeIp) -ComputerName $controlPlanes -NoDisplay -ScriptBlock {
+                ip route add $nodeSubnet via $nodeIp
+            }
             $subnetCounter++
         }
 
-        Invoke-LabCommand -ActivityName 'Configuring systemd units' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
+        foreach ($machine in $cluster.Group) {
+            $effectiveRoutes = ($nodeRoutes.GetEnumerator() | Where-Object Key -ne $machine.Name).Value
+            Invoke-LabCommand -ActivityName 'Configuring Node Routes' -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
+                Invoke-Expression $effectiveRoutes
+            }
+        }
+
+        Invoke-LabCommand -ActivityName 'Configuring systemd units and waiting for Kubelet to become active' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
             # CRI
             $service = $systemdTemplates.cri
             $serviceName = try { [regex]::Matches($service, '#daemonname:(.*)').Groups[1].Value } catch { 'containerd' }
@@ -574,6 +590,13 @@ subjects:
             systemctl daemon reload
             systemctl enable $serviceName kubelet kube-proxy
             systemctl start $serviceName kubelet kube-proxy
+
+            $timeout = (Get-Date).AddMinutes(5)
+            $kubeletStatus = systemctl is-active kubelet
+            while ($kubeletStatus -ne "active" -and (Get-Date) -le $timeout) {
+                Start-Sleep -Seconds 10
+                $kubeletStatus = systemctl is-active kubelet
+            }
         }
     }
 }
