@@ -461,7 +461,7 @@ resources:
             kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
 
             kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
-            kubectl config set-credentials system:kube-scheduler --client-certificate=/var/lib/kubernetes/kube-scheduler.crt --client-key=kube-scheduler.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+            kubectl config set-credentials system:kube-scheduler --client-certificate=/var/lib/kubernetes/kube-scheduler.crt --client-key=/var/lib/kubernetes/kube-scheduler.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:kube-scheduler --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
 
