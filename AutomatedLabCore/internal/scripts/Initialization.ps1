@@ -479,7 +479,11 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
 } -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
     # SMB
-    curl -skSL https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy/install-driver.sh | bash -s v1.20.4 --
+    $repo = 'https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy'
+    kubectl apply -f $repo/rbac-csi-smb.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-driver.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-controller.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-node.yaml --kubeconfig=$HOME/admin.kubeconfig
 
     # NFS
     helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
@@ -511,19 +515,19 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
   "type": "loopback"
 }
 '@ | Set-Content /etc/cni/net.d/99-loopback.conf
-    modprobe br-netfilter
+    $null = modprobe br-netfilter
     if ((Get-Content -Raw -Path /etc/modules-load.d/modules.conf -ErrorAction SilentlyContinue) -notmatch 'br-netfilter') {
         Add-Content -Value "br-netfilter" -Path /etc/modules-load.d/modules.conf
     }
 
-    $kubeConfCurrent = Get-Content -Raw -Path /etc/sysctl.d/kubernetes.conf
+    [string]$kubeConfCurrent = Get-Content -Raw -Path /etc/sysctl.d/kubernetes.conf -ErrorAction SilentlyContinue
     if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-iptables = 1*') {
         "net.bridge.bridge-nf-call-iptables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
     }
     if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-ip6tables = 1*') {
         "net.bridge.bridge-nf-call-ip6tables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
     }
-    sysctl -p /etc/sysctl.d/kubernetes.conf
+    $null = sysctl -p /etc/sysctl.d/kubernetes.conf
 } -Description "Cluster Network Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCriSnippet -Value {
     @'

@@ -379,15 +379,17 @@ L  = Seattle
         }
         if ($null -eq $clusterName) { $clusterName = 'kubernetes' }
         $kubernetesVersion = $roleParams['Version']
-        if ($kubernetesVersion) { $kubernetesVersion } else { "1.37.2" }
+        if (-not $kubernetesVersion) { $kubernetesVersion = "1.37.2" }
         $first = $groups['ControlPlane'][0]
 
         $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
         $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
-        foreach ($key in $kubeConfigs.Keys) {
+        [string[]]$confKeys = $kubeConfigs.Keys
+        [string[]]$systemdKeys = $systemdTemplates.Keys
+        foreach ($key in $confKeys) {
             $kubeConfigs[$key] = $kubeConfigs[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('FIRSTCONTROLPLANEFQDN', $first.Fqdn)
         }
-        foreach ($key in $systemdTemplates.Keys) {
+        foreach ($key in $systemdKeys) {
             $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('FIRSTCONTROLPLANEFQDN', $first.Fqdn)
         }
 
@@ -421,18 +423,18 @@ resources:
             Invoke-LabCommand -ActivityName 'Sharing NFS volume' -ComputerName $first -ScriptBlock {
 
                 if (Get-Command dnf -ErrorAction SilentlyContinue) {
-                    sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap
-                    firewall-cmd --permanent --add-service=nfs
-                    firewall-cmd --reload
-                    systemctl enable nfs-server --now
+                    $null = sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap 2>&1
+                    $null = firewall-cmd --permanent --add-service=nfs 2>&1
+                    $null = firewall-cmd --reload 2>&1
+                    $null = systemctl enable nfs-server --now 2>&1
                 }
                 elseif (Get-Command apt-get -ErrorAction SilentlyContinue) {
-                    sudo apt-get install -y nfs-kernel-server nfs-common
-                    systemctl enable --now nfs-server.service
+                    $null = sudo apt-get install -y nfs-kernel-server nfs-common 2>&1
+                    $null = systemctl enable --now nfs-server.service 2>&1
                 }
                 elseif (Get-Command zypper) {
-                    sudo zypper in nfs-kernel-server nfs-common
-                    systemctl enable --now nfs-server.service
+                    $null = sudo zypper in nfs-kernel-server nfs-common 2>&1
+                    $null = systemctl enable --now nfs-server.service 2>&1
                 }
 
                 $null = New-Item -Force -ItemType Directory -Path /opt/clusterstorage
@@ -542,10 +544,12 @@ subjects:
         }
         $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
         $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
-        foreach ($key in $kubeConfigs.Keys) {
+        [string[]]$kubeConfigKeys = $kubeConfigs.Keys
+        [string[]]$systemdKeys = $systemdTemplates.Keys
+        foreach ($key in $kubeConfigKeys) {
             $kubeConfigs[$key] = $kubeConfigs[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
         }
-        foreach ($key in $systemdTemplates.Keys) {
+        foreach ($key in $systemdKeys) {
             $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
         }
         $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, kubeConfigs
@@ -557,10 +561,10 @@ subjects:
         foreach ($machine in $cluster.Group) {
             $nodeSubnet = $clusterCidr -replace '(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/\d*', "`$1.`$2.$subnetCounter.`$4/24"
             $nodeIp = $machine.IpV4Address
-            $nodeRoutes[$machine.Name] = "ip route add $nodeSubnet via $nodeIp"
+            $nodeRoutes[$machine.Name] = "`$null = ip route add $nodeSubnet via $nodeIp 2>&1"
             Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable ($variables + (Get-Variable nodeSubnet))
             Invoke-LabCommand -ActivityName 'Configuring Control Plane routes' -Variable (Get-Variable nodeSubnet, nodeIp) -ComputerName $controlPlanes -NoDisplay -ScriptBlock {
-                ip route add $nodeSubnet via $nodeIp
+                $null = ip route add $nodeSubnet via $nodeIp 2>&1
             }
             $subnetCounter++
         }
@@ -585,6 +589,12 @@ subjects:
             # Kube Proxy
             $kubeConfigs.KubeProxy | Set-Content -Path /var/lib/kube-proxy/kube-proxy-config.yaml
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
+
+            # Kube Config
+            kubectl config set-cluster $clusterName --certificate-authority=ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config set-credentials system:node:$(hostname) --client-certificate=/var/lib/kubelet/kubelet.crt --client-key=/var/lib/kubelet/kubelet.key --embed-certs=true --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config use-context default --kubeconfig/var/lib/kubelet/kubeconfig
 
             # Daemons
             systemctl daemon-reload
