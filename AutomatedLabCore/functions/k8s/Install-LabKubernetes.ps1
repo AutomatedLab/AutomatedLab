@@ -260,9 +260,9 @@ L  = Seattle
             $nodeCertPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".crt")
             $nodeCsrPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".csr")
 
-            $null = openssl genrsa -out $nodeKeyPath 4096
-            $null = openssl req -new -key $nodeKeyPath -sha256 -config $confPath -section $centralComponent -out $nodeCsrPath
-            $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
+            $null = openssl genrsa -quiet -out $nodeKeyPath 4096
+            $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $confPath -section $centralComponent -out $nodeCsrPath
+            $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
         }
     }
 
@@ -278,9 +278,9 @@ L  = Seattle
             $worker = $caConfWorkerTemplate.Replace('NODENAME', $machine.Name.ToLower()).Replace('NODEFQDN', $machine.FQDN.ToLower())
             $worker | Set-Content -Path $nodeConfPath
 
-            $null = openssl genrsa -out $nodeKeyPath 4096
-            $null = openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section $machine.Name.ToLower() -out $nodeCsrPath
-            $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
+            $null = openssl genrsa -quiet -out $nodeKeyPath 4096
+            $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section $machine.Name.ToLower() -out $nodeCsrPath
+            $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
 
             Copy-LabFileItem -Path $caCertPath, $nodeCertPath, $nodeKeyPath  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
             Invoke-LabCommand -ActivityName 'Kubelet Certificate provisioning' $machine -Variable (Get-Variable machine) {
@@ -296,9 +296,9 @@ L  = Seattle
         $controlPlaneCount++
         $null = $apiServer.AppendLine("DNS.$controlPlaneCount = api-server.$($machine.DomainName)")
         $apiServer.ToString().Replace('SERVERIP', "IP.1 = $($machine.IpV4Address)") | Set-Content -Path $nodeConfPath
-        $null = openssl genrsa -out $nodeKeyPath 4096
-        $null = openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
-        $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
+        $null = openssl genrsa -quiet -out $nodeKeyPath 4096
+        $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
+        $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
 
         $paths = @(
             $nodeCertPath
