@@ -636,7 +636,7 @@
         Write-ScreenInfo -Message 'SCOM environment deployed'
     }
 
-    if (($Kubernetes -or $performAll) -and (Get-LabVM -Role Kubernetes))
+    if (($Kubernetes -or $performAll) -and (Get-LabVM -Role Kubernetes -IncludeLinux))
     {
         Write-ScreenInfo -Message 'Installing Kubernetes'
         Write-ScreenInfo -Message "Machines to have Kubernetes components installed: '$((Get-LabVM -Role Kubernetes -IncludeLinux).Name -join ', ')'"
