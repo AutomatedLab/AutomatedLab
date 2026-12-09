@@ -235,13 +235,13 @@ L  = Seattle
         $null = New-Item -ItemType Directory -Force -Path $folders
 
         if (Get-Command dnf -ErrorAction SilentlyContinue) {
-            sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap socat conntrack ipset kmod
+            $null = sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap socat conntrack ipset kmod 2>&1
         }
         elseif (Get-Command apt-get -ErrorAction SilentlyContinue) {
-            sudo apt-get install -y nfs-kernel-server nfs-common socat conntrack ipset kmod
+            $null = sudo apt-get install -y nfs-kernel-server nfs-common socat conntrack ipset kmod 2>&1
         }
         elseif (Get-Command zypper) {
-            sudo zypper in nfs-kernel-server nfs-common socat conntrack ipset kmod
+            $null = sudo zypper in nfs-kernel-server nfs-common socat conntrack ipset kmod 2>&1
         }
     } -NoDisplay -UseLocalCredential
 
@@ -252,7 +252,7 @@ L  = Seattle
     $caCertPath = [IO.Path]::ChangeExtension($caKeyPath, ".crt")
     if (-not (Test-Path $caKeyPath)) {
         $caConfTemplate | Set-Content -Path $confPath -Force
-        openssl genrsa -out $caKeyPath 4096
+        $null = openssl genrsa -out $caKeyPath 4096
         $null = openssl req -x509 -new -sha512 -noenc -key $caKeyPath -days 3653 -config $confPath -out $caCertPath
 
         foreach ($centralComponent in @("admin", "kube-proxy", "kube-scheduler", "kube-controller-manager", "service-accounts")) {
@@ -260,8 +260,8 @@ L  = Seattle
             $nodeCertPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".crt")
             $nodeCsrPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".csr")
 
-            openssl genrsa -out $nodeKeyPath 4096
-            openssl req -new -key $nodeKeyPath -sha256 -config $confPath -section $centralComponent -out $nodeCsrPath
+            $null = openssl genrsa -out $nodeKeyPath 4096
+            $null = openssl req -new -key $nodeKeyPath -sha256 -config $confPath -section $centralComponent -out $nodeCsrPath
             $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
         }
     }
@@ -278,8 +278,8 @@ L  = Seattle
             $worker = $caConfWorkerTemplate.Replace('NODENAME', $machine.Name.ToLower()).Replace('NODEFQDN', $machine.FQDN.ToLower())
             $worker | Set-Content -Path $nodeConfPath
 
-            openssl genrsa -out $nodeKeyPath 4096
-            openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section $machine.Name.ToLower() -out $nodeCsrPath
+            $null = openssl genrsa -out $nodeKeyPath 4096
+            $null = openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section $machine.Name.ToLower() -out $nodeCsrPath
             $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
 
             Copy-LabFileItem -Path $caCertPath, $nodeCertPath, $nodeKeyPath  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
@@ -296,8 +296,8 @@ L  = Seattle
         $controlPlaneCount++
         $null = $apiServer.AppendLine("DNS.$controlPlaneCount = api-server.$($machine.DomainName)")
         $apiServer.ToString().Replace('SERVERIP', "IP.1 = $($machine.IpV4Address)") | Set-Content -Path $nodeConfPath
-        openssl genrsa -out $nodeKeyPath 4096
-        openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
+        $null = openssl genrsa -out $nodeKeyPath 4096
+        $null = openssl req -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
         $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath
 
         $paths = @(
@@ -548,7 +548,7 @@ subjects:
         foreach ($key in $systemdTemplates.Keys) {
             $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
         }
-        $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, systemdTemplates
+        $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, kubeConfigs
 
         Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
         Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
@@ -587,7 +587,7 @@ subjects:
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
 
             # Daemons
-            systemctl daemon reload
+            systemctl daemon-reload
             systemctl enable $serviceName kubelet kube-proxy
             systemctl start $serviceName kubelet kube-proxy
 
