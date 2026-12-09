@@ -358,7 +358,7 @@ L  = Seattle
                     Remove-Item $destination -Recurse -Force
                     chmod +x /usr/local/bin/*
                     chown root:root /usr/local/bin/*
-                } -NoDisplay
+                }
             }
         }
     }
