@@ -17,61 +17,27 @@ Install-Lab [-NetworkSwitches] [-BaseImages] [-VMs] [-Domains] [-AdTrusts] [-DHC
  [-PostInstallations] [-SQLServers] [-Orchestrator2012] [-WebServers] [-SharepointServer] [-CA] [-ADFS]
  [-DSCPullServer] [-VisualStudio] [-Office2013] [-Office2016] [-AzureServices] [-TeamFoundation]
  [-FailoverStorage] [-FailoverCluster] [-FileServer] [-HyperV] [-WindowsAdminCenter] [-Scvmm] [-Scom]
- [-Dynamics] [-RemoteDesktop] [-ConfigurationManager] [-StartRemainingMachines] [-CreateCheckPoints]
- [-InstallRdsCertificates] [-InstallSshKnownHosts] [-PostDeploymentTests] [-NoValidation]
+ [-Dynamics] [-RemoteDesktop] [-ConfigurationManager] [-Kubernetes] [-StartRemainingMachines]
+ [-CreateCheckPoints] [-InstallRdsCertificates] [-InstallSshKnownHosts] [-PostDeploymentTests] [-NoValidation]
  [[-DelayBetweenComputers] <Int32>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-If called without any parameters, Install-Lab will:
-        - Create all necessary base (parent) disks for all operating systems to be used in the lab
-        - Create all virtual networks to be used in the lab
-        - Create all machines to be used in the lab
-        - Deploy and configure all machines defined in the lab in following order:
-            Root DCs
-            Routing
-            DHCP Servers
-            First child DCs
-            Additional DCs
-            Create AD trusts
-            Certificate (CA) servers
-            SQL servers 2008/2008R2/2012/2014
-            Web servers
-            Orchestrator servers 2012
-            Exchange servers 2013
-            Sharepoint servers 2013
-            Visual Studio
-            Office 2013
-            Start any machines without any AutomatedLab roles
+If called without any parameters, Install-Lab will:         - Create all necessary base (parent) disks for all operating systems to be used in the lab         - Create all virtual networks to be used in the lab         - Create all machines to be used in the lab         - Deploy and configure all machines defined in the lab in following order:             Root DCs             Routing             DHCP Servers             First child DCs             Additional DCs             Create AD trusts             Certificate (CA) servers             SQL servers 2008/2008R2/2012/2014             Web servers             Orchestrator servers 2012             Exchange servers 2013             Sharepoint servers 2013             Visual Studio             Office 2013             Start any machines without any AutomatedLab roles
 
 If called with parameters, only the action(s) specified by the parameters will be performed.
 
 ## EXAMPLES
 
 ### Example 1
-```powershell
+```
 Install-Lab
 ```
 
-Deploy and configure all machines defined in the lab in following order:
-            Root DCs
-            Routing
-            DHCP Servers
-            First child DCs
-            Additional DCs
-            Create AD trusts
-            Certificate (CA) servers
-            SQL servers 2008/2008R2/2012/2014
-            Web servers
-            Orchestrator servers 2012
-            Exchange servers 2013
-            Sharepoint servers
-            Visual Studio
-            Office 2013
-            Start any machines without any AutomatedLab roles
+Deploy and configure all machines defined in the lab in following order:             Root DCs             Routing             DHCP Servers             First child DCs             Additional DCs             Create AD trusts             Certificate (CA) servers             SQL servers 2008/2008R2/2012/2014             Web servers             Orchestrator servers 2012             Exchange servers 2013             Sharepoint servers             Visual Studio             Office 2013             Start any machines without any AutomatedLab roles
 
 ### Example 2
-```powershell
+```
 Install-Lab -BaseImages
 ```
 
@@ -80,7 +46,7 @@ Size and/or integrity is NOT checked/verified.
 If the base image (disk) exists, it will considered good.
 
 ### Example 3
-```powershell
+```
 Install-Lab -BaseImages -NetworkSwitches -VMs
 ```
 
@@ -90,7 +56,7 @@ If the base image (disk) exists, it will considered good.
 All virtual network to be used in lab will be created.
 
 ### Example 4
-```powershell
+```
 Install-Lab -BaseImages -NetworkSwitches -VMs -NoValidation
 ```
 
@@ -99,7 +65,7 @@ Not recommended.
 Use only if experiencing issues.
 
 ### Example 5
-```powershell
+```
 Install-Lab -Domains -CA -SQLServers -WebServers -DelayBetweenComputers 30
 ```
 
@@ -108,7 +74,7 @@ There will be a deplay of 30 seconds start of each machine if more than one mach
 Use to avoid disk congestion (spread the 'load').
 
 ### Example 6
-```powershell
+```
 Install-Lab -StartRemainingMachines -PostInstallations
 ```
 
@@ -203,7 +169,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -295,7 +261,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -325,7 +291,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -340,7 +306,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -355,7 +321,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -370,7 +336,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -385,7 +351,22 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Kubernetes
+Deploy Kubernetes clusters
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: (All)
+Aliases:
+
+Required: False
+Position: Named
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -475,7 +456,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -495,6 +476,21 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -ProgressAction
+{{ Fill ProgressAction Description }}
+
+```yaml
+Type: ActionPreference
+Parameter Sets: (All)
+Aliases: proga
+
+Required: False
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -RemoteDesktop
 Deploy Remote Desktop Services
 
@@ -505,7 +501,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -535,7 +531,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -550,7 +546,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -671,7 +667,7 @@ Aliases:
 
 Required: False
 Position: Named
-Default value: None
+Default value: False
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
