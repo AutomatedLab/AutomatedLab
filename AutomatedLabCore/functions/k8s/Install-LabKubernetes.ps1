@@ -474,15 +474,15 @@ resources:
             $systemdTemplates.KubeControllerManager | Set-Content /etc/systemd/system/kube-controller-manager.service
             $systemdTemplates.KubeScheduler | Set-Content /etc/systemd/system/kube-scheduler.service
 
-            systemctl daemon-reload
-            systemctl enable kube-apiserver kube-controller-manager kube-scheduler
-            systemctl start kube-apiserver kube-controller-manager kube-scheduler
+            $null = systemctl daemon-reload 2>&1
+            $null = systemctl enable kube-apiserver kube-controller-manager kube-scheduler 2>&1
+            $null = systemctl start kube-apiserver kube-controller-manager kube-scheduler 2>&1
 
             $timeout = (Get-Date).AddMinutes(10)
-            $kubeletStatus = systemctl is-active kubelet
+            $kubeletStatus = systemctl is-active kube-apiserver
             while ($kubeletStatus -ne "active" -and (Get-Date) -le $timeout) {
                 Start-Sleep -Seconds 10
-                $kubeletStatus = systemctl is-active kubelet
+                $kubeletStatus = systemctl is-active kube-apiserver
             }
 
             @'

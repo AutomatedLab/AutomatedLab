@@ -6,6 +6,10 @@
 
 - Rocky Linux and AlmaLinux ISOs are detected as RedHat-family Linux instead of `Unknown` (#1855)
 
+### Added
+
+- Kubernetes-Support (#1783) for Linux-based clusters
+
 ### Fixed
 
 - The built-in Dynamics role tests no longer fail at discovery under Pester 6 when the lab has no Dynamics machines, which made `Install-Lab` report a failed deployment (#1858)
