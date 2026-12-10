@@ -478,6 +478,13 @@ resources:
             systemctl enable kube-apiserver kube-controller-manager kube-scheduler
             systemctl start kube-apiserver kube-controller-manager kube-scheduler
 
+            $timeout = (Get-Date).AddMinutes(10)
+            $kubeletStatus = systemctl is-active kubelet
+            while ($kubeletStatus -ne "active" -and (Get-Date) -le $timeout) {
+                Start-Sleep -Seconds 10
+                $kubeletStatus = systemctl is-active kubelet
+            }
+
             @'
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -591,15 +598,15 @@ subjects:
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
 
             # Kube Config
-            kubectl config set-cluster $clusterName --certificate-authority=ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-credentials system:node:$(hostname) --client-certificate=/var/lib/kubelet/kubelet.crt --client-key=/var/lib/kubelet/kubelet.key --embed-certs=true --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
-            kubectl config use-context default --kubeconfig/var/lib/kubelet/kubeconfig
+            kubectl config use-context default --kubeconfig=/var/lib/kubelet/kubeconfig
 
             # Daemons
-            systemctl daemon-reload
-            systemctl enable $serviceName kubelet kube-proxy
-            systemctl start $serviceName kubelet kube-proxy
+            $null = systemctl daemon-reload 2>&1
+            $null = systemctl enable $serviceName kubelet kube-proxy 2>&1
+            $null = systemctl start $serviceName kubelet kube-proxy 2>&1
 
             $timeout = (Get-Date).AddMinutes(5)
             $kubeletStatus = systemctl is-active kubelet
