@@ -292,9 +292,11 @@ L  = Seattle
 
         [System.Text.StringBuilder]$apiServer = $caConfApiTemplate
         $controlPlaneCount++
-        $null = $apiServer.AppendLine("DNS.$controlPlaneCount = $($machine.FQDN)")
+        $null = $apiServer.Append("`nDNS.$controlPlaneCount = $($machine.FQDN)")
         $controlPlaneCount++
-        $null = $apiServer.AppendLine("DNS.$controlPlaneCount = api-server.$($machine.DomainName)")
+        $null = $apiServer.Append("`nDNS.$controlPlaneCount = $($machine.FQDN.ToLower())")
+        $controlPlaneCount++
+        $null = $apiServer.Append("`nDNS.$controlPlaneCount = api-server.$($machine.DomainName)")
         $apiServer.ToString().Replace('SERVERIP', "IP.1 = $($machine.IpV4Address)") | Set-Content -Path $nodeConfPath
         $null = openssl genrsa -quiet -out $nodeKeyPath 4096
         $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
@@ -553,6 +555,7 @@ subjects:
             if ($null -eq $cName) { $cName = 'kubernetes' }
             $cName -eq $clusterName
         }
+        $first = $controlPlanes | Select-Object -First 1
         $systemdTemplates = (Get-LabConfigurationItem -Name KubernetesSystemdTemplates).Clone() # Create clone to replace content
         $kubeConfigs = (Get-LabConfigurationItem -Name KubernetesKubeConfigs).Clone() # Create clone to replace content
         [string[]]$kubeConfigKeys = $kubeConfigs.Keys
@@ -563,7 +566,7 @@ subjects:
         foreach ($key in $systemdKeys) {
             $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('CLUSTERNAME', $clusterName)
         }
-        $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, kubeConfigs
+        $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, kubeConfigs, first
 
         Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
         Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
@@ -602,7 +605,7 @@ subjects:
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
 
             # Kube Config
-            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.FQDN):6443 --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-credentials system:node:$(hostname) --client-certificate=/var/lib/kubelet/kubelet.crt --client-key=/var/lib/kubelet/kubelet.key --embed-certs=true --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubelet/kubeconfig
