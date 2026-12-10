@@ -488,7 +488,7 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
     # NFS
     helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
     helm repo update
-    helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage
+    helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage --kubeconfig=$HOME/admin.kubeconfig
 } -Description "Cluster Storage Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
     @"
