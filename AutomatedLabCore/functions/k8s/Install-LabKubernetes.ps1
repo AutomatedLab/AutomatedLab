@@ -369,7 +369,7 @@ L  = Seattle
             restorecon -RFvv /usr/local/bin
         }
     }
-    
+
     $groups = $machines | Group-Object { ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['NodeRole'] } -AsHashTable -AsString
 
     Write-ScreenInfo "Installing Kubernetes Control Plane"
@@ -458,13 +458,13 @@ resources:
             $Null = systemctl start etcd 2>&1
         } -NoDisplay
         
-        Invoke-LabCommand -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
-            kubectl config set-cluster $clusterName  --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
+        Invoke-LabCommand -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, first) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
+            kubectl config set-cluster $clusterName  --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
             kubectl config set-credentials system:kube-controller-manager --client-certificate=/var/lib/kubernetes/kube-controller-manager.crt --client-key=/var/lib/kubernetes/kube-controller-manager.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:kube-controller-manager  --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
 
-            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config set-credentials system:kube-scheduler --client-certificate=/var/lib/kubernetes/kube-scheduler.crt --client-key=/var/lib/kubernetes/kube-scheduler.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:kube-scheduler --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
@@ -602,7 +602,7 @@ subjects:
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
 
             # Kube Config
-            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://server.kubernetes.local:6443 --kubeconfig=/var/lib/kubelet/kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-credentials system:node:$(hostname) --client-certificate=/var/lib/kubelet/kubelet.crt --client-key=/var/lib/kubelet/kubelet.key --embed-certs=true --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubelet/kubeconfig
