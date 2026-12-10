@@ -356,13 +356,20 @@ L  = Seattle
                 Invoke-LabCommand -ActivityName "Running $($theFile.FileName) untar postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
                 Invoke-LabCommand -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
                     Remove-Item $destination -Recurse -Force
-                    chmod +x /usr/local/bin/*
-                    chown root:root /usr/local/bin/*
                 }
             }
         }
     }
 
+
+    Invoke-LabCommand -ActivityName 'Mark binaries as executable and restore SELinux contexts' -ComputerName $machines -ScriptBlock {
+        if (Get-Command restorecon -ErrorAction SilentlyContinue) {
+            chmod +x /usr/local/bin/*
+            chown root:root /usr/local/bin/*
+            restorecon -RFvv /usr/local/bin
+        }
+    }
+    
     $groups = $machines | Group-Object { ($_.Roles | Where-Object Name -eq 'Kubernetes').Properties['NodeRole'] } -AsHashTable -AsString
 
     Write-ScreenInfo "Installing Kubernetes Control Plane"
@@ -397,9 +404,6 @@ L  = Seattle
             $null = New-Item -ItemType Directory -Path '/etc/kubernetes/config', '/etc/etcd', '/var/lib/etcd' -Force
             chmod 700 /var/lib/etcd
             Copy-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -Destination /etc/etcd
-            if (Get-Command restorecon -ErrorAction SilentlyContinue) {
-                restorecon -RFvv /usr/local/bin
-            }
             # Hardcoded and required in all clusters.
             @'
 kind: EncryptionConfiguration
@@ -449,9 +453,9 @@ resources:
         $etcdContent = $systemdTemplates.etcd
         Invoke-LabCommand -Variable (Get-Variable etcdContent) -ActivityName 'Deploying etcd unit' -ComputerName $machine -ScriptBlock {
             $etcdContent | Set-Content /etc/systemd/system/etcd.service
-            systemctl daemon-reload
-            systemctl enable etcd
-            systemctl start etcd
+            $Null = systemctl daemon-reload 2>&1
+            $Null = systemctl enable etcd 2>&1
+            $Null = systemctl start etcd 2>&1
         } -NoDisplay
         
         Invoke-LabCommand -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
