@@ -15,4 +15,10 @@ function Start-LabKubernetesHelmDeployment {
     )
 
     $vms = Get-LabVM -Role Kubernetes
+
+    k get namespace -o json
+    k create namespace
+    helm repo add
+    helm repo update
+    helm upgrade -i reponame/chartname
 }
