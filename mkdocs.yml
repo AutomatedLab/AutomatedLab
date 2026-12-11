@@ -1,9 +1,10 @@
-repo_url: https://github.com/AutomatedLab/AutomatedLab
-site_author: Jan-Hendrik Peters, Raimund Andree
-copyright: AutomatedLab is licensed under the <a href='https://github.com/AutomatedLab/AutomatedLab/raw/master/LICENSE'>MIT license
 docs_dir: Help
-edit_uri: edit/master/Help/
+copyright: AutomatedLab is licensed under the <a href='https://github.com/AutomatedLab/AutomatedLab/raw/master/LICENSE'>MIT license
+site_name: AutomatedLab - Lab automation from users for users
+repo_url: https://github.com/AutomatedLab/AutomatedLab
 theme: readthedocs
+edit_uri: edit/master/Help/
+site_author: Jan-Hendrik Peters, Raimund Andree
 nav:
 - Home: index.md
 - Installation: Wiki/Basic/install.md
@@ -339,6 +340,7 @@ nav:
   - Install-LWLabCAServers2008: AutomatedLabWorker/en-us/Install-LWLabCAServers2008.md
   - Invoke-LabCommand: AutomatedLabCore/en-us/Invoke-LabCommand.md
   - Invoke-LabDscConfiguration: AutomatedLabCore/en-us/Invoke-LabDscConfiguration.md
+  - Invoke-LabKubectl: AutomatedLabCore/en-us/Invoke-LabKubectl.md
   - Invoke-LabPester: AutomatedLabTest/en-us/Invoke-LabPester.md
   - Invoke-LabRecipe: AutomatedLab.Recipe/en-us/Invoke-LabRecipe.md
   - Invoke-LabSnippet: AutomatedLab.Recipe/en-us/Invoke-LabSnippet.md
@@ -503,4 +505,3 @@ nav:
   - Write-ProgressIndicatorEnd: PSLog/en-us/Write-ProgressIndicatorEnd.md
   - Write-ScreenInfo: PSLog/en-us/Write-ScreenInfo.md
   - Write-UnattendedFile: AutomatedLabUnattended/en-us/Write-UnattendedFile.md
-site_name: AutomatedLab - Lab automation from users for users
