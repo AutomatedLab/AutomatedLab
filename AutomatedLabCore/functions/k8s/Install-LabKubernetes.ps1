@@ -364,7 +364,7 @@ L  = Seattle
     }
 
 
-    Invoke-LabCommand -ActivityName 'Mark binaries as executable and restore SELinux contexts' -ComputerName $machines -ScriptBlock {
+    Invoke-LabCommand -ActivityName 'Mark binaries as executable and restore SELinux contexts' -NoDisplay -ComputerName $machines -ScriptBlock {
         if (Get-Command restorecon -ErrorAction SilentlyContinue) {
             chmod +x /usr/local/bin/*
             chown root:root /usr/local/bin/*
@@ -526,7 +526,13 @@ subjects:
     kind: User
     name: kubernetes
 '@ | Set-Content kube-apiserver-to-kubelet.yaml
-            kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig
+            $null = kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig 2>&1
+            if ($LASTEXITCODE -eq 0) { return }
+            Start-Sleep -Seconds 30
+            $null = kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig 2>&1
+            if ($LASTEXITCODE -eq 0) { 
+                throw 'Error deploying Kubelet-RBAC - Worker Node Deployment will not be able to finish.'
+            }
         } -NoDisplay
 
 
@@ -585,7 +591,7 @@ subjects:
 
         foreach ($machine in $cluster.Group) {
             $effectiveRoutes = ($nodeRoutes.GetEnumerator() | Where-Object Key -ne $machine.Name).Value
-            Invoke-LabCommand -ActivityName 'Configuring Node Routes' -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
+            Invoke-LabCommand -ActivityName 'Configuring Node Routes' -NoDisplay -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
                 Invoke-Expression $effectiveRoutes
             }
         }

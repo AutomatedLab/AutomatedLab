@@ -34,6 +34,20 @@ function Invoke-LabKubectl {
     }
 
     Invoke-LabCommand -Variable (Get-Variable command) -PassThru -NoDisplay -ComputerName $ComputerName -ScriptBlock {
-        kubectl $command --kubeconfig=$HOME/admin.kubeconfig
-    }
+        # We need to pass cmdline args differently
+        $psi = [System.Diagnostics.ProcessStartInfo]::new()
+        $psi.Arguments = "$command --kubeconfig=$HOME/admin.kubeconfig"
+        $psi.FileName = 'kubectl'
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+
+        $process = [System.Diagnostics.Process]::new()
+        $process.StartInfo = $psi
+        $null = $process.Start()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            $process.StandardError.ReadToEnd()
+        }
+        $process.StandardOutput.ReadToEnd()
+    } -UseLocalCredential
 }
