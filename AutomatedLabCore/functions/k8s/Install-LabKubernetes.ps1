@@ -421,7 +421,7 @@ resources:
       - identity: {}
 '@ | Set-Content /var/lib/kubernetes/encryption-config.yaml
 
-            $kubeConfigs.KubeScheduler | Set-Content /var/lib/kubernetes/kube-scheduler.yaml
+            $kubeConfigs.KubeScheduler | Set-Content /etc/kubernetes/config/kube-scheduler.yaml
         } -NoDisplay
 
         Write-ScreenInfo -Type Verbose -Message "Sharing out NFS folder for Kubernetes cluster on $first"
@@ -629,11 +629,17 @@ subjects:
             $kubeConfigs.KubeProxy | Set-Content -Path /var/lib/kube-proxy/kube-proxy-config.yaml
             $systemdTemplates.KubeProxy | Set-Content -Path /etc/systemd/system/kube-proxy.service
 
+
             # Kube Config
             kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.FQDN):6443 --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-credentials system:node:$(hostname) --client-certificate=/var/lib/kubelet/kubelet.crt --client-key=/var/lib/kubelet/kubelet.key --embed-certs=true --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubelet/kubeconfig
+
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.FQDN):6443 --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
+            kubectl config set-credentials system:kube-proxy --client-certificate=/var/lib/kubelet/kube-proxy.crt --client-key=/var/lib/kubelet/kube-proxy.key --embed-certs=true --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=system:kube-proxy --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
+            kubectl config use-context default --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
 
             # Daemons
             $null = systemctl daemon-reload 2>&1
