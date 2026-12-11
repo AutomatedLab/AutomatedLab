@@ -221,7 +221,7 @@ L  = Seattle
     }
 
     Write-ScreenInfo "Preparing software packages"
-    Invoke-LabCommand -ActivityName 'Package installation' -ComputerName $machines -ScriptBlock {
+    Invoke-LabCommand -UseLocalCredential -ActivityName 'Package installation' -ComputerName $machines -ScriptBlock {
         $folders = @(
             '/etc/cni/net.d'
             '/opt/cni/bin'
@@ -243,7 +243,7 @@ L  = Seattle
         elseif (Get-Command zypper) {
             $null = sudo zypper in nfs-kernel-server nfs-common socat conntrack ipset kmod 2>&1
         }
-    } -NoDisplay -UseLocalCredential
+    } -NoDisplay
 
     Write-ScreenInfo "Provisioning Certificates"
 
@@ -283,7 +283,7 @@ L  = Seattle
             $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
 
             Copy-LabFileItem -Path $caCertPath, $nodeCertPath, $nodeKeyPath  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
-            Invoke-LabCommand -ActivityName 'Kubelet Certificate provisioning' $machine -Variable (Get-Variable machine) {
+            Invoke-LabCommand -UseLocalCredential -ActivityName 'Kubelet Certificate provisioning' $machine -Variable (Get-Variable machine) {
                 Move-Item /var/lib/kubelet/$($machine.Name).crt /var/lib/kubelet/kubelet.crt -Force
                 Move-Item /var/lib/kubelet/$($machine.Name).key /var/lib/kubelet/kubelet.key -Force
             } -NoDisplay
@@ -309,7 +309,7 @@ L  = Seattle
             (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.key")).FullName
         )
         Copy-LabFileItem -Path $paths -DestinationFolderPath /var/lib/kubernetes -ComputerName $machine
-        Invoke-LabCommand $machine -Variable (Get-Variable machine) {
+        Invoke-LabCommand -UseLocalCredential $machine -Variable (Get-Variable machine) {
             Remove-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -ErrorAction SilentlyContinue
             Rename-Item "/var/lib/kubernetes/$($machine.Name).crt" -NewName kube-api-server.crt
             Rename-Item "/var/lib/kubernetes/$($machine.Name).key" -NewName kube-api-server.key
@@ -348,15 +348,15 @@ L  = Seattle
 
             if ($entry.Value.DecompressOnVm) {
                 Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $theFile.FullName -DestinationFolderPath '/tmp'
-                Invoke-LabCommand -ActivityName "Decompressing $($theFile.FileName)" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock {
+                Invoke-LabCommand -UseLocalCredential -ActivityName "Decompressing $($theFile.FileName)" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock {
                     $destination = New-TemporaryDirectory -Prefix al
                     tar -xzf "/tmp/$($theFile.FileName)" -C $destination
                 } -NoDisplay
             }
 
             if ($entry.Value.PostScript -is [scriptblock]) {
-                Invoke-LabCommand -ActivityName "Running $($theFile.FileName) untar postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
-                Invoke-LabCommand -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
+                Invoke-LabCommand -UseLocalCredential -ActivityName "Running $($theFile.FileName) untar postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
+                Invoke-LabCommand -UseLocalCredential -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
                     Remove-Item $destination -Recurse -Force
                 }
             }
@@ -364,7 +364,7 @@ L  = Seattle
     }
 
 
-    Invoke-LabCommand -ActivityName 'Mark binaries as executable and restore SELinux contexts' -NoDisplay -ComputerName $machines -ScriptBlock {
+    Invoke-LabCommand -UseLocalCredential -ActivityName 'Mark binaries as executable and restore SELinux contexts' -NoDisplay -ComputerName $machines -ScriptBlock {
         if (Get-Command restorecon -ErrorAction SilentlyContinue) {
             chmod +x /usr/local/bin/*
             chown root:root /usr/local/bin/*
@@ -402,7 +402,7 @@ L  = Seattle
             $systemdTemplates[$key] = $systemdTemplates[$key].Replace('CLUSTERCIDR', $clusterCidr).Replace('SERVICECIDR', $serviceClusterIpRange).Replace('FIRSTCONTROLPLANEFQDN', $first.Fqdn)
         }
 
-        Invoke-LabCommand -Variable (Get-Variable kubeConfigs) -ActivityName 'Creating Control Plane folders' $machine {
+        Invoke-LabCommand -UseLocalCredential -Variable (Get-Variable kubeConfigs) -ActivityName 'Creating Control Plane folders' $machine {
             $null = New-Item -ItemType Directory -Path '/etc/kubernetes/config', '/etc/etcd', '/var/lib/etcd' -Force
             chmod 700 /var/lib/etcd
             Copy-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -Destination /etc/etcd
@@ -426,7 +426,7 @@ resources:
 
         Write-ScreenInfo -Type Verbose -Message "Sharing out NFS folder for Kubernetes cluster on $first"
         if ($machine.Name -eq $first.Name) {
-            Invoke-LabCommand -ActivityName 'Sharing NFS volume' -ComputerName $first -ScriptBlock {
+            Invoke-LabCommand -UseLocalCredential -ActivityName 'Sharing NFS volume' -ComputerName $first -ScriptBlock {
 
                 if (Get-Command dnf -ErrorAction SilentlyContinue) {
                     $null = sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap 2>&1
@@ -453,14 +453,14 @@ resources:
 
         Write-ScreenInfo -Type Verbose -Message "Boostrapping etcd"
         $etcdContent = $systemdTemplates.etcd
-        Invoke-LabCommand -Variable (Get-Variable etcdContent) -ActivityName 'Deploying etcd unit' -ComputerName $machine -ScriptBlock {
+        Invoke-LabCommand -UseLocalCredential -Variable (Get-Variable etcdContent) -ActivityName 'Deploying etcd unit' -ComputerName $machine -ScriptBlock {
             $etcdContent | Set-Content /etc/systemd/system/etcd.service
             $Null = systemctl daemon-reload 2>&1
             $Null = systemctl enable etcd 2>&1
             $Null = systemctl start etcd 2>&1
         } -NoDisplay
         
-        Invoke-LabCommand -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, first) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
+        Invoke-LabCommand -UseLocalCredential -Variable (Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, first) -ActivityName 'Deploying Kubernetes units' -ComputerName $machine -ScriptBlock {
             kubectl config set-cluster $clusterName  --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
             kubectl config set-credentials system:kube-controller-manager --client-certificate=/var/lib/kubernetes/kube-controller-manager.crt --client-key=/var/lib/kubernetes/kube-controller-manager.key --embed-certs=true --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=system:kube-controller-manager  --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig
@@ -526,18 +526,37 @@ subjects:
     kind: User
     name: kubernetes
 '@ | Set-Content kube-apiserver-to-kubelet.yaml
-            $null = kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig 2>&1
-            if ($LASTEXITCODE -eq 0) { return }
-            Start-Sleep -Seconds 30
-            $null = kubectl apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig 2>&1
-            if ($LASTEXITCODE -eq 0) { 
-                throw 'Error deploying Kubelet-RBAC - Worker Node Deployment will not be able to finish.'
+
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.Arguments = "apply -f kube-apiserver-to-kubelet.yaml --kubeconfig=$HOME/admin.kubeconfig"
+            $psi.FileName = 'kubectl'
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+
+            $process = [System.Diagnostics.Process]::new()
+            $process.StartInfo = $psi
+            $null = $process.Start()
+            $process.WaitForExit()
+            $exitCode = $process.ExitCode
+            $errorMessage = $process.StandardError.ReadToEnd()
+        
+            $timeout = (Get-Date).AddMinutes(10)
+            while ($exitCode -ne 0 -and (Get-Date) -le $timeout) {
+                Start-Sleep -Seconds 30
+                $null = $process.Start()
+                $process.WaitForExit()
+                $exitCode = $process.ExitCode
+                $errorMessage = $process.StandardError.ReadToEnd()
+            }
+            
+            if ($exitCode -ne 0) { 
+                throw "Error deploying Kubelet-RBAC - Worker Node Deployment will not be able to finish. Error: $errorMessage"
             }
         } -NoDisplay
 
 
         Write-ScreenInfo -Type Verbose -Message "Enabling Cluster Storage"
-        Invoke-LabCommand $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first) -NoDisplay
+        Invoke-LabCommand -UseLocalCredential $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first) -NoDisplay
     }
     
     $clusters = $groups['Worker'] | Group-Object {
@@ -575,15 +594,15 @@ subjects:
         $variables = Get-Variable systemdTemplates, clusterName, clusterCidr, serviceClusterIpRange, kubeConfigs, first
 
         Write-ScreenInfo "Installing $($cluster.Name) Kubernetes Worker Nodes"
-        Invoke-LabCommand -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
+        Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring Cluster Runtime' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCriSnippet) -Variable $variables
         $subnetCounter = 0
         $nodeRoutes = @{}
         foreach ($machine in $cluster.Group) {
             $nodeSubnet = $clusterCidr -replace '(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/\d*', "`$1.`$2.$subnetCounter.`$4/24"
             $nodeIp = $machine.IpV4Address
             $nodeRoutes[$machine.Name] = "`$null = ip route add $nodeSubnet via $nodeIp 2>&1"
-            Invoke-LabCommand -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable ($variables + (Get-Variable nodeSubnet))
-            Invoke-LabCommand -ActivityName 'Configuring Control Plane routes' -Variable (Get-Variable nodeSubnet, nodeIp) -ComputerName $controlPlanes -NoDisplay -ScriptBlock {
+            Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring Cluster Networking' -ComputerName $cluster.Group -NoDisplay -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCniSnippet) -Variable ($variables + (Get-Variable nodeSubnet))
+            Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring Control Plane routes' -Variable (Get-Variable nodeSubnet, nodeIp) -ComputerName $controlPlanes -NoDisplay -ScriptBlock {
                 $null = ip route add $nodeSubnet via $nodeIp 2>&1
             }
             $subnetCounter++
@@ -591,12 +610,12 @@ subjects:
 
         foreach ($machine in $cluster.Group) {
             $effectiveRoutes = ($nodeRoutes.GetEnumerator() | Where-Object Key -ne $machine.Name).Value
-            Invoke-LabCommand -ActivityName 'Configuring Node Routes' -NoDisplay -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
+            Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring Node Routes' -NoDisplay -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
                 Invoke-Expression $effectiveRoutes
             }
         }
 
-        Invoke-LabCommand -ActivityName 'Configuring systemd units and waiting for Kubelet to become active' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
+        Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring systemd units and waiting for Kubelet to become active' -ComputerName $cluster.Group -NoDisplay -Variable $variables -ScriptBlock {
             # CRI
             $service = $systemdTemplates.cri
             $serviceName = try { [regex]::Matches($service, '#daemonname:(.*)').Groups[1].Value } catch { 'containerd' }
