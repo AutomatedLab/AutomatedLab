@@ -282,7 +282,14 @@ L  = Seattle
             $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section $machine.Name.ToLower() -out $nodeCsrPath
             $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
 
-            Copy-LabFileItem -Path $caCertPath, $nodeCertPath, $nodeKeyPath  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
+            $paths = @(
+                $caCertPath,
+                $nodeCertPath,
+                $nodeKeyPath
+                (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.crt") ).FullName
+                (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.key")).FullName
+            ) | Sort-Object -Unique
+            Copy-LabFileItem -Path $paths  -DestinationFolderPath /var/lib/kubelet -ComputerName $machine
             Invoke-LabCommand -UseLocalCredential -ActivityName 'Kubelet Certificate provisioning' $machine -Variable (Get-Variable machine) {
                 Move-Item /var/lib/kubelet/$($machine.Name).crt /var/lib/kubelet/kubelet.crt -Force
                 Move-Item /var/lib/kubelet/$($machine.Name).key /var/lib/kubelet/kubelet.key -Force
@@ -307,7 +314,8 @@ L  = Seattle
             $nodeKeyPath
             (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.crt") ).FullName
             (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.key")).FullName
-        )
+        ) | Sort-Object -Unique
+        
         Copy-LabFileItem -Path $paths -DestinationFolderPath /var/lib/kubernetes -ComputerName $machine
         Invoke-LabCommand -UseLocalCredential $machine -Variable (Get-Variable machine) {
             Remove-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -ErrorAction SilentlyContinue
