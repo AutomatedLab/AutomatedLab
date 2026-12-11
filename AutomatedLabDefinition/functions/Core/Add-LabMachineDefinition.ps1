@@ -596,6 +596,27 @@
             }
         }
 
+
+        $kubeRole = $roles | Where-Object Name -eq Kubernetes
+        if ($kubeRole) {
+            if (-not $kubeRole.Properties.ContainsKey('Version'))
+            {
+                $kubeRole.Properties.Add('Version', '1.37.2')
+            }
+            if (-not $kubeRole.Properties.ContainsKey('ClusterName'))
+            {
+                $kubeRole.Properties.Add('ClusterName', 'kubernetes')
+            }
+            if (-not $kubeRole.Properties.ContainsKey('ClusterCidr'))
+            {
+                $kubeRole.Properties.Add('ClusterCidr', '10.200.0.0/16')
+            }
+            if (-not $kubeRole.Properties.ContainsKey('ServiceClusterIpRange'))
+            {
+                $kubeRole.Properties.Add('ServiceClusterIpRange', '10.32.0.0/24')
+            }
+        }
+
         #Virtual network detection and automatic creation
         if ($VirtualizationHost -eq 'Azure')
         {

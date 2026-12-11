@@ -120,9 +120,11 @@
         'Install-LabDynamics',
         'Install-LabRemoteDesktopServices',
         'Install-LabConfigurationManager',
+        'Install-LabKubernetes'
         'Add-LabWacManagedNode',
         'Invoke-LabCommand',
         'Invoke-LabDscConfiguration',
+        'Invoke-LabKubectl',
         'Join-LabVMDomain',
         'Mount-LabIsoImage',
         'New-LabADSubnet',

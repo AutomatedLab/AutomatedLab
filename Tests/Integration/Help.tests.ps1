@@ -106,6 +106,9 @@ foreach ($command in $commands)
         Context "Test parameter help for $commandName" {
             
             $common =  [System.Management.Automation.Internal.CommonParameters].GetProperties().Name
+            if ($common -notcontains 'ProgressAction') {
+                $common += 'ProgressAction'
+            }
             
             $parameters = $command.ParameterSets.Parameters | Sort-Object -Property Name -Unique | Where-Object Name -notin $common
             $parameterNames = $parameters.Name

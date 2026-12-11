@@ -403,9 +403,10 @@ Set-PSFConfig -Module AutomatedLab -Name SqlSmo2016 -Value "https://download.mic
 Set-PSFConfig -Module AutomatedLab -Name Dynamics365Uri -Value 'https://download.microsoft.com/download/B/D/0/BD0FA814-9885-422A-BA0E-54CBB98C8A33/CRM9.0-Server-ENU-amd64.exe' -Initialize -Validation String -Description 'Dynamics 365 Download URI, defaults to CRM9.0'
 
 # Exchange Server
-Set-PSFConfig -Module AutomatedLab -Name Exchange2013DownloadUrl -Value 'https://download.microsoft.com/download/7/F/D/7FDCC96C-26C0-4D49-B5DB-5A8B36935903/Exchange2013-x64-cu23.exe' -Initialize -Description 'Download url for Exchange Server 2013 exe'
+# There does not seem to be a download for the unsupported Exchange 2013                       }
+#Set-PSFConfig -Module AutomatedLab -Name Exchange2013DownloadUrl -Value 'https://download.microsoft.com/download/7/F/D/7FDCC96C-26C0-4D49-B5DB-5A8B36935903/Exchange2013-x64-cu23.exe' -Initialize -Description 'Download url for Exchange Server 2013 exe'
 Set-PSFConfig -Module AutomatedLab -Name Exchange2016DownloadUrl -Value 'https://download.microsoft.com/download/8/d/2/8d2d01b4-5bbb-4726-87da-0e331bc2b76f/ExchangeServer2016-x64-CU23.ISO' -Initialize -Description 'Download url for Exchange Server 2016 ISO'
-Set-PSFConfig -Module AutomatedLab -Name Exchange2019DownloadUrl -Value 'https://download.microsoft.com/download/b/c/7/bc766694-8398-4258-8e1e-ce4ddb9b3f7d/ExchangeServer2019-x64-CU12.ISO' -Initialize -Description 'Download url for Exchange Server 2019 ISO'
+Set-PSFConfig -Module AutomatedLab -Name Exchange2019DownloadUrl -Value 'https://download.microsoft.com/download/b/f/7/bf7700c9-c2fd-40be-82cc-7c5330b5f981/ExchangeServer2019-x64-CU14.ISO' -Initialize -Description 'Download url for Exchange Server 2019 ISO'
 
 # ConfigMgr
 Set-PSFConfig -Module AutomatedLab -Name ConfigurationManagerWmiExplorer -Value 'https://github.com/vinaypamnani/wmie2/releases/download/v2.0.0.2/WmiExplorer_2.0.0.2.zip' -Description 'Link to WMI explorer' -Validation string
@@ -418,6 +419,346 @@ Set-PSFConfig -Module AutomatedLab -Name ConfigurationManagerUrl2103CB -Value "h
 Set-PSFConfig -Module AutomatedLab -Name ConfigurationManagerUrl2203CB -Value 'https://download.microsoft.com/download/f/5/5/f55e3b9c-781d-493b-932b-16aa1b2f6371/MEM_Configmgr_2203.exe' -Description 'Link to ConfigMgr 2203 CB' -Validation string
 #Set-PSFConfig -Module AutomatedLab -Name ConfigurationManagerUrl2210TP -Value "https://download.microsoft.com/download/D/8/E/D8E795CE-44D7-40B7-9067-D3D1313865E5/Configmgr_TechPreview2210.exe"
 Set-PSFConfig -Module AutomatedLab -Name ConfigurationManagerUrl2411TP -Value "https://download.microsoft.com/download/D/8/E/D8E795CE-44D7-40B7-9067-D3D1313865E5/ConfigMgr_TechPreview2411.exe" -Description 'Link to ConfigMgr 2411 TP' -Validation string
+
+# Kubernetes
+Set-PSFConfig -Module AutomatedLab -Name KubernetesComponentUrls -Value @{
+    kubectl           = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kubectl'
+    apiserver         = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-apiserver'
+    controllermanager = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-controller-manager'
+    scheduler         = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-scheduler'
+    proxy             = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kube-proxy'
+    kubelet           = 'https://dl.k8s.io/vKUBEVERSION/bin/linux/amd64/kubelet'
+} -Initialize -Description 'Kubernetes Components. No reason to change this. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37' -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value @{
+    etcd     = @{
+        Uri            = 'https://github.com/etcd-io/etcd/releases/download/v3.7.3/etcd-v3.7.3-linux-amd64.tar.gz'
+        Decompress     = $false
+        DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/*/etcdutl /usr/local/bin
+            mv $destination/*/etcdctl /usr/local/bin
+            mv $destination/*/etcd /usr/local/bin
+        }
+    }
+    cri      = @{
+        Uri            = 'https://github.com/containerd/containerd/releases/download/v2.4.2/containerd-2.4.2-linux-amd64.tar.gz'
+        Decompress     = $false
+        DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/bin/* /usr/local/bin
+        }
+    }
+    critools = @{
+        Uri            = 'https://github.com/kubernetes-sigs/cri-tools/releases/download/vKUBEVERSION_MAJORMINOR/crictl-vKUBEVERSION_MAJORMINOR-linux-amd64.tar.gz'
+        Decompress     = $false
+        DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/crictl /usr/local/bin/
+        }
+    }
+    cni      = @{
+        Uri            = 'https://github.com/containernetworking/plugins/releases/download/v1.10.0/cni-plugins-linux-amd64-v1.10.0.tgz'
+        Decompress     = $false
+        DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/* /opt/cni/bin/
+        }
+    }
+    oci = @{
+        Uri = 'https://github.com/opencontainers/runc/releases/download/v1.6.0/runc.amd64'
+        Decompress = $false
+        DecompressOnVm = $false
+        PostScript = {
+            mv runc.amd64 /usr/local/sbin/runc
+        }
+    }
+    # csi      = @{
+    #     Uri        = 'https://github.com/kubernetes-csi/csi-driver-smb/archive/refs/tags/v1.20.4.zip'
+    #     Decompress = $true
+    # }
+    helm     = @{
+        Uri            = 'https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz'
+        Decompress     = $false
+        DecompressOnVm = $true
+        PostScript     = {
+            mv $destination/*/helm /usr/local/bin
+        }
+    }
+} -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
+    # SMB
+    $repo = 'https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy'
+    kubectl apply -f $repo/rbac-csi-smb.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-driver.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-controller.yaml --kubeconfig=$HOME/admin.kubeconfig
+    kubectl apply -f $repo/csi-smb-node.yaml --kubeconfig=$HOME/admin.kubeconfig
+
+    # NFS
+    helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
+    helm repo update
+    helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage --kubeconfig=$HOME/admin.kubeconfig
+} -Description "Cluster Storage Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
+    @"
+{
+  "cniVersion": "1.1.0",
+  "name": "bridge",
+  "type": "bridge",
+  "bridge": "cni0",
+  "isGateway": true,
+  "ipMasq": true,
+  "ipam": {
+    "type": "host-local",
+    "ranges": [
+      [{"subnet": "$($nodeSubnet)"}]
+    ],
+    "routes": [{"dst": "0.0.0.0/0"}]
+  }
+}
+"@ | Set-Content /etc/cni/net.d/10-bridge.conf
+    @'
+{
+  "cniVersion": "1.1.0",
+  "name": "lo",
+  "type": "loopback"
+}
+'@ | Set-Content /etc/cni/net.d/99-loopback.conf
+    $null = modprobe br-netfilter
+    if ((Get-Content -Raw -Path /etc/modules-load.d/modules.conf -ErrorAction SilentlyContinue) -notmatch 'br-netfilter') {
+        Add-Content -Value "br-netfilter" -Path /etc/modules-load.d/modules.conf
+    }
+
+    [string]$kubeConfCurrent = Get-Content -Raw -Path /etc/sysctl.d/kubernetes.conf -ErrorAction SilentlyContinue
+    if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-iptables = 1*') {
+        "net.bridge.bridge-nf-call-iptables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
+    }
+    if ($kubeConfCurrent -notlike '*net.bridge.bridge-nf-call-ip6tables = 1*') {
+        "net.bridge.bridge-nf-call-ip6tables = 1" | Add-Content -Path /etc/sysctl.d/kubernetes.conf
+    }
+    $null = sysctl -p /etc/sysctl.d/kubernetes.conf
+} -Description "Cluster Network Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesCriSnippet -Value {
+    @'
+version = 2
+
+[plugins."io.containerd.grpc.v1.cri"]
+  [plugins."io.containerd.grpc.v1.cri".containerd]
+    snapshotter = "overlayfs"
+    default_runtime_name = "runc"
+  [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+    runtime_type = "io.containerd.runc.v2"
+  [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+    SystemdCgroup = true
+[plugins."io.containerd.grpc.v1.cri".cni]
+  bin_dir = "/opt/cni/bin"
+  conf_dir = "/etc/cni/net.d"
+'@ | Set-Content -Path /etc/containerd/config.toml
+} -Description "Cluster Runtime Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesSystemdTemplates -Value @{
+    cri               = @"
+#daemonname:containerd
+[Unit]
+Description=containerd container runtime
+Documentation=https://containerd.io
+After=network.target
+
+[Service]
+ExecStartPre=/sbin/modprobe overlay
+ExecStart=/usr/local/bin/containerd
+Restart=always
+RestartSec=5
+Delegate=yes
+KillMode=process
+OOMScoreAdjust=-999
+LimitNOFILE=1048576
+LimitNPROC=infinity
+LimitCORE=infinity
+
+[Install]
+WantedBy=multi-user.target
+"@
+    etcd              = @"
+#daemonname:etcd
+[Unit]
+Description=etcd
+Documentation=https://github.com/etcd-io/etcd
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/etcd \
+  --name controller \
+  --initial-advertise-peer-urls http://127.0.0.1:2380 \
+  --listen-peer-urls http://127.0.0.1:2380 \
+  --listen-client-urls http://127.0.0.1:2379 \
+  --advertise-client-urls http://127.0.0.1:2379 \
+  --initial-cluster-token etcd-cluster-0 \
+  --initial-cluster controller=http://127.0.0.1:2380 \
+  --initial-cluster-state new \
+  --data-dir=/var/lib/etcd
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+"@
+    KubeApiserver         = @'
+#daemonname:kube-apiserver
+[Unit]
+Description=Kubernetes API Server
+Documentation=https://github.com/kubernetes/kubernetes
+
+[Service]
+ExecStart=/usr/local/bin/kube-apiserver \
+  --allow-privileged=true \
+  --audit-log-maxage=30 \
+  --audit-log-maxbackup=3 \
+  --audit-log-maxsize=100 \
+  --audit-log-path=/var/log/audit.log \
+  --authorization-mode=Node,RBAC \
+  --bind-address=0.0.0.0 \
+  --client-ca-file=/var/lib/kubernetes/ca.crt \
+  --enable-admission-plugins=NamespaceLifecycle,NodeRestriction,LimitRanger,ServiceAccount,DefaultStorageClass,ResourceQuota \
+  --etcd-servers=http://127.0.0.1:2379 \
+  --event-ttl=1h \
+  --encryption-provider-config=/var/lib/kubernetes/encryption-config.yaml \
+  --kubelet-certificate-authority=/var/lib/kubernetes/ca.crt \
+  --kubelet-client-certificate=/var/lib/kubernetes/kube-api-server.crt \
+  --kubelet-client-key=/var/lib/kubernetes/kube-api-server.key \
+  --runtime-config='api/all=true' \
+  --service-account-key-file=/var/lib/kubernetes/service-accounts.crt \
+  --service-account-signing-key-file=/var/lib/kubernetes/service-accounts.key \
+  --service-account-issuer=https://FIRSTCONTROLPLANEFQDN:6443 \
+  --service-node-port-range=30000-32767 \
+  --tls-cert-file=/var/lib/kubernetes/kube-api-server.crt \
+  --tls-private-key-file=/var/lib/kubernetes/kube-api-server.key \
+  --v=2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'@
+    KubeControllerManager = @'
+#daemonname:kube-controller-manager
+[Unit]
+Description=Kubernetes Controller Manager
+Documentation=https://github.com/kubernetes/kubernetes
+
+[Service]
+ExecStart=/usr/local/bin/kube-controller-manager \
+  --bind-address=0.0.0.0 \
+  --cluster-cidr=CLUSTERCIDR \
+  --cluster-name=kubernetes \
+  --cluster-signing-cert-file=/var/lib/kubernetes/ca.crt \
+  --cluster-signing-key-file=/var/lib/kubernetes/ca.key \
+  --kubeconfig=/var/lib/kubernetes/kube-controller-manager.kubeconfig \
+  --root-ca-file=/var/lib/kubernetes/ca.crt \
+  --service-account-private-key-file=/var/lib/kubernetes/service-accounts.key \
+  --service-cluster-ip-range=SERVICECIDR \
+  --use-service-account-credentials=true \
+  --v=2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'@
+    KubeProxy             = @'
+#daemonname:kube-proxy
+[Unit]
+Description=Kubernetes Kube Proxy
+Documentation=https://github.com/kubernetes/kubernetes
+
+[Service]
+ExecStart=/usr/local/bin/kube-proxy \
+  --config=/var/lib/kube-proxy/kube-proxy-config.yaml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'@
+    KubeScheduler         = @'
+#daemonname:kube-scheduler
+[Unit]
+Description=Kubernetes Scheduler
+Documentation=https://github.com/kubernetes/kubernetes
+
+[Service]
+ExecStart=/usr/local/bin/kube-scheduler \
+  --config=/etc/kubernetes/config/kube-scheduler.yaml \
+  --v=2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'@
+    Kubelet           = @'
+#daemonname:kubelet
+[Unit]
+Description=Kubernetes Kubelet
+Documentation=https://github.com/kubernetes/kubernetes
+After=containerd.service
+Requires=containerd.service
+
+[Service]
+ExecStart=/usr/local/bin/kubelet \
+  --config=/var/lib/kubelet/kubelet-config.yaml \
+  --kubeconfig=/var/lib/kubelet/kubeconfig \
+  --v=2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'@
+} -Initialize -Hidden
+Set-PSFConfig -Module AutomatedLab -Name KubernetesKubeConfigs -Value @{
+    KubeProxy     = @'
+kind: KubeProxyConfiguration
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+clientConnection:
+  kubeconfig: "/var/lib/kube-proxy/kubeconfig"
+mode: "iptables"
+clusterCIDR: "CLUSTERCIDR"
+'@
+    KubeScheduler = @'
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+clientConnection:
+  kubeconfig: "/var/lib/kubernetes/kube-scheduler.kubeconfig"
+leaderElection:
+  leaderElect: true
+'@
+    Kubelet       = @'
+kind: KubeletConfiguration
+apiVersion: kubelet.config.k8s.io/v1beta1
+address: "0.0.0.0"
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    enabled: true
+  x509:
+    clientCAFile: "/var/lib/kubelet/ca.crt"
+authorization:
+  mode: Webhook
+cgroupDriver: systemd
+containerRuntimeEndpoint: "unix:///var/run/containerd/containerd.sock"
+enableServer: true
+failSwapOn: false
+maxPods: 16
+memorySwap:
+  swapBehavior: NoSwap
+port: 10250
+resolvConf: "/etc/resolv.conf"
+registerNode: true
+runtimeRequestTimeout: "15m"
+tlsCertFile: "/var/lib/kubelet/kubelet.crt"
+tlsPrivateKeyFile: "/var/lib/kubelet/kubelet.key"
+'@
+}
 
 # Validation
 Set-PSFConfig -Module AutomatedLab -Name ValidationSettings -Value @{
@@ -891,7 +1232,6 @@ ECDSA_P384#Microsoft Smart Card Key Storage Provider =>'sha256','sha384','sha512
             'UseMicrosoftUpdate'            = '[string] 0 or 1, incicates that MS Update should be used. Defaults to 0'
             'AcceptEndUserLicenseAgreement' = '[string] Accept EULA. Defaults to 1. THERE IS NO POINT OF USING 0 IN A LAB'
         }
-
         ScomWebConsole           = @{
             'ManagementServer'              = '[string] Name of the SCOM management server'
             'WebSiteName'                   = '[string] Name of the website to host. Defaults to Default Web Site'
@@ -899,8 +1239,7 @@ ECDSA_P384#Microsoft Smart Card Key Storage Provider =>'sha256','sha384','sha512
             'SendCEIPReports'               = '[string] 0 or 1, indicates that CEIP reports should be sent. Defaults to 0'
             'UseMicrosoftUpdate'            = '[string] 0 or 1, incicates that MS Update should be used. Defaults to 0'
             'AcceptEndUserLicenseAgreement' = '[string] Accept EULA. Defaults to 1. THERE IS NO POINT OF USING 0 IN A LAB'
-        }
-                
+        }                
         FailoverNode             = @{
             'ClusterName' = '[string] The name of the cluster the node will join.'
             'ClusterIP'   = '[string] The IP address of the cluster.'
@@ -1101,7 +1440,14 @@ ECDSA_P384#Microsoft Smart Card Key Storage Provider =>'sha256','sha384','sha512
             'WsusContentPath' = '[string] WSUS content directory'
             'AdminUser'       = '[string] Name of admin user'
             'ProductId'       = '[string] Product Key'
-        }        
+        }
+        Kubernetes               = @{
+            Version               = '[string] Version to use, defaults to 1.37.2'
+            ClusterName           = '[string] Name of the cluster. Defaults to "kubernetes"'
+            NodeRole              = '[string] Node role. Either ControlPlane or Worker. Might be extended for future use such as etcd, ...'
+            ServiceClusterIpRange = '[string] Cluster-internal communications. Defaults to 10.32.0.0/24'
+            ClusterCidr           = '[string] Pod IP Range. Defaults to 10.200.0.0/16'
+        }
     }
     MandatoryRoleProperties = @{
         ADFSProxy = @(

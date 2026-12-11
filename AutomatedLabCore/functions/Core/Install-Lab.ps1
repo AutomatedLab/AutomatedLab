@@ -33,6 +33,7 @@
         [switch]$Dynamics,
         [switch]$RemoteDesktop,
         [switch]$ConfigurationManager,
+        [switch]$Kubernetes,
         [switch]$StartRemainingMachines,
         [switch]$CreateCheckPoints,
         [switch]$InstallRdsCertificates,
@@ -633,6 +634,23 @@
 
         Install-LabScom
         Write-ScreenInfo -Message 'SCOM environment deployed'
+    }
+
+    if (($Kubernetes -or $performAll) -and (Get-LabVM -Role Kubernetes -IncludeLinux))
+    {
+        Write-ScreenInfo -Message 'Installing Kubernetes'
+        Write-ScreenInfo -Message "Machines to have Kubernetes components installed: '$((Get-LabVM -Role Kubernetes -IncludeLinux).Name -join ', ')'"
+        $jobs = Invoke-LabCommand -PreInstallationActivity -ActivityName 'Pre-installation' -ComputerName $(Get-LabVM -Role Kubernetes -IncludeLinux | Where-Object { -not $_.SkipDeployment }) -PassThru -NoDisplay
+        $jobs | Where-Object { $_ -is [System.Management.Automation.Job] } | Wait-Job | Out-Null
+
+        $machinesToStart = Get-LabVM -Role Kubernetes -IncludeLinux | Where-Object -Property SkipDeployment -eq $false
+        if ($machinesToStart)
+        {
+            Start-LabVm -ComputerName $machinesToStart -ProgressIndicator 15 -PostDelaySeconds 5 -Wait
+        }
+
+        Install-LabKubernetes
+        Write-ScreenInfo -Message 'Kubernetes environment deployed'
     }
 
     if (($StartRemainingMachines -or $performAll) -and (Get-LabVM -IncludeLinux | Where-Object -Property SkipDeployment -eq $false))
