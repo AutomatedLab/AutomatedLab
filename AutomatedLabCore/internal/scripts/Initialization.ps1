@@ -464,6 +464,14 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
             mv $destination/* /opt/cni/bin/
         }
     }
+    oci = @{
+        Uri = 'https://github.com/opencontainers/runc/releases/download/v1.6.0/runc.amd64'
+        Decompress = $false
+        DecompressOnVm = $false
+        PostScript = {
+            mv runc.amd64 /usr/local/sbin/runc
+        }
+    }
     # csi      = @{
     #     Uri        = 'https://github.com/kubernetes-csi/csi-driver-smb/archive/refs/tags/v1.20.4.zip'
     #     Decompress = $true

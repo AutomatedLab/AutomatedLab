@@ -363,9 +363,9 @@ L  = Seattle
             }
 
             if ($entry.Value.PostScript -is [scriptblock]) {
-                Invoke-LabCommand -UseLocalCredential -ActivityName "Running $($theFile.FileName) untar postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
+                Invoke-LabCommand -UseLocalCredential -ActivityName "Running $($theFile.FileName) postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
                 Invoke-LabCommand -UseLocalCredential -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
-                    Remove-Item $destination -Recurse -Force
+                    Remove-Item $destination -Recurse -Force -ErrorAction SilentlyContinue
                 }
             }
         }
@@ -377,6 +377,10 @@ L  = Seattle
             chmod +x /usr/local/bin/*
             chown root:root /usr/local/bin/*
             restorecon -RFvv /usr/local/bin
+
+            chmod +x /usr/local/sbin/*
+            chown root:root /usr/local/sbin/*
+            restorecon -RFvv /usr/local/sbin
         }
     }
 
