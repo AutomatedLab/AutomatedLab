@@ -708,7 +708,7 @@ WantedBy=multi-user.target
 } -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesKubeConfigs -Value @{
     KubeProxy     = @'
-    kind: KubeProxyConfiguration
+kind: KubeProxyConfiguration
 apiVersion: kubeproxy.config.k8s.io/v1alpha1
 clientConnection:
   kubeconfig: "/var/lib/kube-proxy/kubeconfig"

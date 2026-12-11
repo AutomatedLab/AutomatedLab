@@ -315,7 +315,7 @@ L  = Seattle
             (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.crt") ).FullName
             (Get-Item (Join-Path (Get-LabSourcesLocation -Local) "SoftwarePackages/Kubernetes/*.key")).FullName
         ) | Sort-Object -Unique
-        
+
         Copy-LabFileItem -Path $paths -DestinationFolderPath /var/lib/kubernetes -ComputerName $machine
         Invoke-LabCommand -UseLocalCredential $machine -Variable (Get-Variable machine) {
             Remove-Item '/var/lib/kubernetes/kube-api-server.crt', '/var/lib/kubernetes/kube-api-server.key' -ErrorAction SilentlyContinue
@@ -644,10 +644,10 @@ subjects:
             kubectl config set-context default --cluster=$clusterName --user=system:node:$(hostname) --kubeconfig=/var/lib/kubelet/kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubelet/kubeconfig
 
-            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.FQDN):6443 --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
-            kubectl config set-credentials system:kube-proxy --client-certificate=/var/lib/kubelet/kube-proxy.crt --client-key=/var/lib/kubelet/kube-proxy.key --embed-certs=true --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
-            kubectl config set-context default --cluster=$clusterName --user=system:kube-proxy --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
-            kubectl config use-context default --kubeconfig=/var/lib/kube-proxy/kube-proxy.kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubelet/ca.crt --embed-certs=true --server=https://$($first.FQDN):6443 --kubeconfig=/var/lib/kube-proxy/kubeconfig
+            kubectl config set-credentials system:kube-proxy --client-certificate=/var/lib/kubelet/kube-proxy.crt --client-key=/var/lib/kubelet/kube-proxy.key --embed-certs=true --kubeconfig=/var/lib/kube-proxy/kubeconfig
+            kubectl config set-context default --cluster=$clusterName --user=system:kube-proxy --kubeconfig=/var/lib/kube-proxy/kubeconfig
+            kubectl config use-context default --kubeconfig=/var/lib/kube-proxy/kubeconfig
 
             # Daemons
             $null = systemctl daemon-reload 2>&1
