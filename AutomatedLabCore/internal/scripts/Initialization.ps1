@@ -464,11 +464,11 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
             mv $destination/* /opt/cni/bin/
         }
     }
-    oci = @{
-        Uri = 'https://github.com/opencontainers/runc/releases/download/v1.6.0/runc.amd64'
-        Decompress = $false
+    oci      = @{
+        Uri            = 'https://github.com/opencontainers/runc/releases/download/v1.6.0/runc.amd64'
+        Decompress     = $false
         DecompressOnVm = $false
-        PostScript = {
+        PostScript     = {
             mv runc.amd64 /usr/local/sbin/runc
         }
     }
@@ -485,7 +485,31 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
         }
     }
 } -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
+
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
+    if ($machine.Name -eq $first.Name) {
+        if (Get-Command dnf -ErrorAction SilentlyContinue) {
+            $null = sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap 2>&1
+            $null = firewall-cmd --permanent --add-service=nfs 2>&1
+            $null = firewall-cmd --reload 2>&1
+            $null = systemctl enable nfs-server --now 2>&1
+        }
+        elseif (Get-Command apt-get -ErrorAction SilentlyContinue) {
+            $null = sudo apt-get install -y nfs-kernel-server nfs-common 2>&1
+            $null = systemctl enable --now nfs-server.service 2>&1
+        }
+        elseif (Get-Command zypper) {
+            $null = sudo zypper in nfs-kernel-server nfs-common 2>&1
+            $null = systemctl enable --now nfs-server.service 2>&1
+        }
+
+        $null = New-Item -Force -ItemType Directory -Path /opt/clusterstorage
+        if ([string](Get-Content -Raw /etc/exports -ErrorAction SilentlyContinue) -notlike '*/opt/clusterstorage/*' ) {
+            Add-Content -Path /etc/exports -Value '/opt/clusterstorage/ *(rw,sync,no_root_squash,subtree_check)'
+        }
+        sudo exportfs -ra
+    }
+
     # SMB
     $repo = 'https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/v1.20.4/deploy'
     kubectl apply -f $repo/rbac-csi-smb.yaml --kubeconfig=$HOME/admin.kubeconfig
@@ -497,7 +521,7 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
     helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner
     helm repo update
     helm install nfs-subdir-external-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --set nfs.server=$($first.Fqdn) --set nfs.path=/opt/clusterstorage --kubeconfig=$HOME/admin.kubeconfig
-} -Description "Cluster Storage Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
+} -Description "Cluster Storage Configuration script. Valid variables to use: machine (the current machine),first (the first node)" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesCniSnippet -Value {
     @"
 {
@@ -555,7 +579,7 @@ version = 2
 '@ | Set-Content -Path /etc/containerd/config.toml
 } -Description "Cluster Runtime Configuration script. Valid variables to use: clusterName,clusterCidr,serviceClusterIpRange,clusterName,nodeSubnet" -Initialize -Hidden
 Set-PSFConfig -Module AutomatedLab -Name KubernetesSystemdTemplates -Value @{
-    cri               = @"
+    cri                   = @"
 #daemonname:containerd
 [Unit]
 Description=containerd container runtime
@@ -577,7 +601,7 @@ LimitCORE=infinity
 [Install]
 WantedBy=multi-user.target
 "@
-    etcd              = @"
+    etcd                  = @"
 #daemonname:etcd
 [Unit]
 Description=etcd
@@ -694,7 +718,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 '@
-    Kubelet           = @'
+    Kubelet               = @'
 #daemonname:kubelet
 [Unit]
 Description=Kubernetes Kubelet

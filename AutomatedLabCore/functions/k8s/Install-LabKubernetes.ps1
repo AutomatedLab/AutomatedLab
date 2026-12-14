@@ -183,6 +183,7 @@ L  = Seattle
 [kube-api-server_alt_names]
 IP.0  = 127.0.0.1
 SERVERIP
+SERVICEIP
 DNS.0 = kubernetes
 DNS.1 = kubernetes.default
 DNS.2 = kubernetes.default.svc
@@ -268,7 +269,8 @@ L  = Seattle
 
     $controlPlaneCount = 4 # Starting with DNS.5 and DNS.6
     foreach ($machine in $machines) {
-        $nodeRole = ($machine.Roles | Where-Object Name -eq 'Kubernetes').Properties['NodeRole']
+        $machineProperties = ($machine.Roles | Where-Object Name -eq 'Kubernetes').Properties
+        $nodeRole = $machineProperties['NodeRole']
         $nodeKeyPath = Join-Path (Get-Lab).LabPath "$machine.key"
         $nodeConfPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".conf")
         $nodeCertPath = [IO.Path]::ChangeExtension($nodeKeyPath, ".crt")
@@ -304,7 +306,14 @@ L  = Seattle
         $null = $apiServer.Append("`nDNS.$controlPlaneCount = $($machine.FQDN.ToLower())")
         $controlPlaneCount++
         $null = $apiServer.Append("`nDNS.$controlPlaneCount = api-server.$($machine.DomainName)")
-        $apiServer.ToString().Replace('SERVERIP', "IP.1 = $($machine.IpV4Address)") | Set-Content -Path $nodeConfPath
+        $nodeIp = $machine.IpV4Address
+        $serviceClusterIpRange = $machineProperties['ServiceClusterIpRange'] 
+        if (-not $serviceClusterIpRange) {
+            $serviceClusterIpRange = '10.32.0.0/24'
+        }
+        $networkRange = Get-NetworkRange -IPAddress $serviceClusterIpRange.Split('/')[0] -SubnetMask $serviceClusterIpRange.Split('/')[1]
+        $networkRange[0]
+        $apiServer.ToString().Replace('SERVERIP', "IP.1 = $nodeIp").Replace('SERVICEIP', "IP.2 = $($networkRange[0])") | Set-Content -Path $nodeConfPath
         $null = openssl genrsa -quiet -out $nodeKeyPath 4096
         $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
         $null = openssl x509 -req -days 3653 -in $nodeCsrPath -copy_extensions copyall -sha256 -CA $caCertPath -CAkey $caKeyPath -CAcreateserial -out $nodeCertPath 2>&1
@@ -436,33 +445,6 @@ resources:
             $kubeConfigs.KubeScheduler | Set-Content /etc/kubernetes/config/kube-scheduler.yaml
         } -NoDisplay
 
-        Write-ScreenInfo -Type Verbose -Message "Sharing out NFS folder for Kubernetes cluster on $first"
-        if ($machine.Name -eq $first.Name) {
-            Invoke-LabCommand -UseLocalCredential -ActivityName 'Sharing NFS volume' -ComputerName $first -ScriptBlock {
-
-                if (Get-Command dnf -ErrorAction SilentlyContinue) {
-                    $null = sudo dnf install -y nfs-utils libnfsidmap sssd-nfs-idmap 2>&1
-                    $null = firewall-cmd --permanent --add-service=nfs 2>&1
-                    $null = firewall-cmd --reload 2>&1
-                    $null = systemctl enable nfs-server --now 2>&1
-                }
-                elseif (Get-Command apt-get -ErrorAction SilentlyContinue) {
-                    $null = sudo apt-get install -y nfs-kernel-server nfs-common 2>&1
-                    $null = systemctl enable --now nfs-server.service 2>&1
-                }
-                elseif (Get-Command zypper) {
-                    $null = sudo zypper in nfs-kernel-server nfs-common 2>&1
-                    $null = systemctl enable --now nfs-server.service 2>&1
-                }
-
-                $null = New-Item -Force -ItemType Directory -Path /opt/clusterstorage
-                if ((Get-Content -Raw /etc/exports) -notlike '*/opt/clusterstorage/*' ) {
-                    Add-Content -Path /etc/exports -Value '/opt/clusterstorage/ *(rw,sync,no_root_squash,subtree_check)'
-                }
-                sudo exportfs -ra
-            } -NoDisplay
-        }
-
         Write-ScreenInfo -Type Verbose -Message "Boostrapping etcd"
         $etcdContent = $systemdTemplates.etcd
         Invoke-LabCommand -UseLocalCredential -Variable (Get-Variable etcdContent) -ActivityName 'Deploying etcd unit' -ComputerName $machine -ScriptBlock {
@@ -487,6 +469,11 @@ resources:
             kubectl config set-credentials admin --client-certificate=/var/lib/kubernetes/admin.crt --client-key=/var/lib/kubernetes/admin.key --embed-certs=true --kubeconfig=$HOME/admin.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=admin --kubeconfig=$HOME/admin.kubeconfig
             kubectl config use-context default --kubeconfig=$HOME/admin.kubeconfig
+
+            foreach ($folder in (Get-ChildItem /home -Directory)) {
+                if (Test-Path -Path (Join-Path $folder.FullName admin.kubeconfig)) { continue }
+                Copy-Item -Path $HOME/admin.kubeconfig -Destination (Join-Path $folder.FullName admin.kubeconfig)
+            }
 
             $systemdTemplates.KubeApiserver | Set-Content /etc/systemd/system/kube-apiserver.service
             $systemdTemplates.KubeControllerManager | Set-Content /etc/systemd/system/kube-controller-manager.service
@@ -568,7 +555,7 @@ subjects:
 
 
         Write-ScreenInfo -Type Verbose -Message "Enabling Cluster Storage"
-        Invoke-LabCommand -UseLocalCredential $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first) -NoDisplay
+        Invoke-LabCommand -UseLocalCredential $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first, machine) -NoDisplay
     }
     
     $clusters = $groups['Worker'] | Group-Object {
