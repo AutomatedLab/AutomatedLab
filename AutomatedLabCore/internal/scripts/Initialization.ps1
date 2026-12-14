@@ -469,7 +469,7 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
         Decompress     = $false
         DecompressOnVm = $false
         PostScript     = {
-            mv runc.amd64 /usr/local/sbin/runc
+            mv /tmp/runc.amd64 /usr/local/sbin/runc
         }
     }
     # csi      = @{

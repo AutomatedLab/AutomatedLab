@@ -312,7 +312,6 @@ L  = Seattle
             $serviceClusterIpRange = '10.32.0.0/24'
         }
         $networkRange = Get-NetworkRange -IPAddress $serviceClusterIpRange.Split('/')[0] -SubnetMask $serviceClusterIpRange.Split('/')[1]
-        $networkRange[0]
         $apiServer.ToString().Replace('SERVERIP', "IP.1 = $nodeIp").Replace('SERVICEIP', "IP.2 = $($networkRange[0])") | Set-Content -Path $nodeConfPath
         $null = openssl genrsa -quiet -out $nodeKeyPath 4096
         $null = openssl req -quiet -new -key $nodeKeyPath -sha256 -config $nodeConfPath -section "kube-api-server" -out $nodeCsrPath
@@ -358,13 +357,16 @@ L  = Seattle
             $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/"
             $null = New-Item -ItemType Directory -Path $destination -Force -ErrorAction SilentlyContinue
             $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
+            $localPath = $theFile.FullName
 
             if ($entry.Value.Decompress) {
-                Expand-Archive -Path $theFile.FullName -DestinationPath $destination -Force
+                Expand-Archive -Path $localPath -DestinationPath $destination -Force
+                $localPath = $destination
             }
 
+            Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $localPath  -DestinationFolderPath '/tmp'
+
             if ($entry.Value.DecompressOnVm) {
-                Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $theFile.FullName -DestinationFolderPath '/tmp'
                 Invoke-LabCommand -UseLocalCredential -ActivityName "Decompressing $($theFile.FileName)" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock {
                     $destination = New-TemporaryDirectory -Prefix al
                     tar -xzf "/tmp/$($theFile.FileName)" -C $destination
