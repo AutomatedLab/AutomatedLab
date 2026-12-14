@@ -653,6 +653,7 @@ ExecStart=/usr/local/bin/kube-apiserver \
   --service-account-signing-key-file=/var/lib/kubernetes/service-accounts.key \
   --service-account-issuer=https://FIRSTCONTROLPLANEFQDN:6443 \
   --service-node-port-range=30000-32767 \
+  --service-cluster-ip-range=SERVICECIDR \
   --tls-cert-file=/var/lib/kubernetes/kube-api-server.crt \
   --tls-private-key-file=/var/lib/kubernetes/kube-api-server.key \
   --v=2
