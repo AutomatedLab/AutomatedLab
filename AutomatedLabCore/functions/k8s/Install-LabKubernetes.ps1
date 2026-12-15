@@ -349,6 +349,12 @@ L  = Seattle
             $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/"
             $null = New-Item -ItemType Directory -Path $destination -Force -ErrorAction SilentlyContinue
             $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
+
+            if ($entry.Key -eq 'kubectl' -and $IsWindows -or $PSVersionTable.PSVersion.Major -le 5) {
+                $winUri = "$uri.exe"
+                Get-LabInternetFile -Uri $winUri -Path $destination -NoDisplay
+            }
+
             Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $theFile.FullName -DestinationFolderPath '/usr/local/bin'
         }
 
@@ -359,12 +365,16 @@ L  = Seattle
             $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
             $localPath = $theFile.FullName
 
-            if ($entry.Value.Decompress) {
+            if ($entry.Value.Decompress -and $theFile.FullName -like '*.zip') {
                 Expand-Archive -Path $localPath -DestinationPath $destination -Force
                 $localPath = $destination
+            } elseif ($entry.Value.Decompress -and (Get-Command tar -ErrorAction SilentlyContinue)) {
+                tar -xzf $localPath -C $destination
             }
 
-            Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $localPath  -DestinationFolderPath '/tmp'
+            if (-not $entry.Value.SkipCopy) {
+                Copy-LabFileItem -ComputerName $kubernetesVersion.Group -Path $localPath  -DestinationFolderPath '/tmp'
+            }
 
             if ($entry.Value.DecompressOnVm) {
                 Invoke-LabCommand -UseLocalCredential -ActivityName "Decompressing $($theFile.FileName)" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock {
@@ -467,10 +477,12 @@ resources:
             kubectl config set-context default --cluster=$clusterName --user=system:kube-scheduler --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
             kubectl config use-context default --kubeconfig=/var/lib/kubernetes/kube-scheduler.kubeconfig
 
-            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://127.0.0.1:6443 --kubeconfig=$HOME/admin.kubeconfig
+            kubectl config set-cluster $clusterName --certificate-authority=/var/lib/kubernetes/ca.crt --embed-certs=true --server=https://$($first.Fqdn):6443 --kubeconfig=$HOME/admin.kubeconfig
             kubectl config set-credentials admin --client-certificate=/var/lib/kubernetes/admin.crt --client-key=/var/lib/kubernetes/admin.key --embed-certs=true --kubeconfig=$HOME/admin.kubeconfig
             kubectl config set-context default --cluster=$clusterName --user=admin --kubeconfig=$HOME/admin.kubeconfig
             kubectl config use-context default --kubeconfig=$HOME/admin.kubeconfig
+
+            cp $HOME/admin.kubeconfig /tmp/admin.kubeconfig
 
             foreach ($folder in (Get-ChildItem /home -Directory)) {
                 if (Test-Path -Path (Join-Path $folder.FullName admin.kubeconfig)) { continue }
@@ -555,6 +567,8 @@ subjects:
             }
         } -NoDisplay
 
+        $session = Get-LabPSSession -ComputerName $machine
+        Copy-Item -FromSession $session -Path /tmp/admin.kubeconfig -Destination (Join-Path (Get-Lab).LabPath "admin.kubeconfig")
 
         Write-ScreenInfo -Type Verbose -Message "Enabling Cluster Storage"
         Invoke-LabCommand -UseLocalCredential $machine -ScriptBlock (Get-LabConfigurationItem -Name KubernetesCsiSnippet) -Variable (Get-Variable first, machine) -NoDisplay

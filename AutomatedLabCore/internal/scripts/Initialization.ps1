@@ -477,12 +477,18 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesVersionedComponentUrls -Value
     #     Decompress = $true
     # }
     helm     = @{
-        Uri            = 'https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz'
-        Decompress     = $false
+        Uri            = 'https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz'
+        Decompress     = $true
         DecompressOnVm = $true
         PostScript     = {
             mv $destination/*/helm /usr/local/bin
         }
+    }
+    helmwin     = @{
+        Uri            = 'https://get.helm.sh/helm-v4.3.3-windows-amd64.zip'
+        Decompress     = $true
+        SkipCopy       = $true
+        DecompressOnVm = $false
     }
 } -Description "Versioned URLs for etcd, cri, cni, csi. Valid Replacements are KUBEVERSION, replaced with e.g. 1.37.5, and KUBEVERSIONMAJORMINOR, replaced with e.g. 1.37. Valid variables in PostScript are `$theFile containing the result of Get-LabInternetfile and `$destination containing the extracted archive folder."
 

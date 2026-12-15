@@ -15,6 +15,11 @@ function Invoke-LabKubectl {
         $Command
     )
 
+    if (-not (Get-Lab -ErrorAction SilentlyContinue)) {
+        Write-ScreenInfo -Type Error -Message 'No lab imported. Please import one first.'
+        return
+    }
+
     if ($ComputerName) {
         $nodeProps = ($ComputerName.Roles | Where-Object Name -eq 'Kubernetes').Properties
         $nodeRole = $nodeProps['NodeRole']
@@ -33,21 +38,30 @@ function Invoke-LabKubectl {
         } | Select-Object -First 1
     }
 
-    Invoke-LabCommand -Variable (Get-Variable command) -PassThru -NoDisplay -ComputerName $ComputerName -ScriptBlock {
-        # We need to pass cmdline args differently
-        $psi = [System.Diagnostics.ProcessStartInfo]::new()
-        $psi.Arguments = "$command --kubeconfig=$HOME/admin.kubeconfig"
-        $psi.FileName = 'kubectl'
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
+    $kubernetesVersion = ($ComputerName.Roles | Where-Object Name -eq 'Kubernetes').Properties["Version"]
 
-        $process = [System.Diagnostics.Process]::new()
-        $process.StartInfo = $psi
-        $null = $process.Start()
-        $process.WaitForExit()
-        if ($process.ExitCode -ne 0) {
-            $process.StandardError.ReadToEnd()
-        }
-        $process.StandardOutput.ReadToEnd()
-    } -UseLocalCredential
+    $binaryPath = if ($IsWindows -or $PSVersionTable.PSVersion.Major -le 5) {
+        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/" -ChildPath kubectl.exe
+    }
+    else {
+        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/" -ChildPath kubectl
+    }
+
+    $kubeConfig = Join-Path (Get-Lab).LabPath "admin.kubeconfig"
+
+    # We need to pass cmdline args differently
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.Arguments = "$command --kubeconfig=$kubeConfig"
+    $psi.FileName = $binaryPath
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    $null = $process.Start()
+    $process.WaitForExit()
+    if ($process.ExitCode -ne 0) {
+        $process.StandardError.ReadToEnd()
+    }
+    $process.StandardOutput.ReadToEnd()
 }

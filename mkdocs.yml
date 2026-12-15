@@ -1,10 +1,6 @@
-docs_dir: Help
-copyright: AutomatedLab is licensed under the <a href='https://github.com/AutomatedLab/AutomatedLab/raw/master/LICENSE'>MIT license
 site_name: AutomatedLab - Lab automation from users for users
-repo_url: https://github.com/AutomatedLab/AutomatedLab
-theme: readthedocs
-edit_uri: edit/master/Help/
 site_author: Jan-Hendrik Peters, Raimund Andree
+docs_dir: Help
 nav:
 - Home: index.md
 - Installation: Wiki/Basic/install.md
@@ -268,7 +264,7 @@ nav:
   - Get-LabVM: AutomatedLabCore/en-us/Get-LabVM.md
   - Get-LabVMDotNetFrameworkVersion: AutomatedLabCore/en-us/Get-LabVMDotNetFrameworkVersion.md
   - Get-LabVMRdpFile: AutomatedLabCore/en-us/Get-LabVMRdpFile.md
-  - Get-LabVmSnapshot: AutomatedLabCore/en-us/Get-LabVmSnapshot.md
+  - Get-LabVMSnapshot: AutomatedLabCore/en-us/Get-LabVMSnapshot.md
   - Get-LabVMStatus: AutomatedLabCore/en-us/Get-LabVMStatus.md
   - Get-LabVMUacStatus: AutomatedLabCore/en-us/Get-LabVMUacStatus.md
   - Get-LabVMUptime: AutomatedLabCore/en-us/Get-LabVMUptime.md
@@ -453,6 +449,7 @@ nav:
   - Set-UnattendedWorkgroup: AutomatedLabUnattended/en-us/Set-UnattendedWorkgroup.md
   - Show-LabDeploymentSummary: AutomatedLabCore/en-us/Show-LabDeploymentSummary.md
   - Start-LabAzureWebApp: AutomatedLabCore/en-us/Start-LabAzureWebApp.md
+  - Start-LabHelmDeployment: AutomatedLabCore/en-us/Start-LabHelmDeployment.md
   - Start-LabVM: AutomatedLabCore/en-us/Start-LabVM.md
   - Start-LWAzureVM: AutomatedLabWorker/en-us/Start-LWAzureVM.md
   - Start-LWHypervVM: AutomatedLabWorker/en-us/Start-LWHypervVM.md
@@ -505,3 +502,7 @@ nav:
   - Write-ProgressIndicatorEnd: PSLog/en-us/Write-ProgressIndicatorEnd.md
   - Write-ScreenInfo: PSLog/en-us/Write-ScreenInfo.md
   - Write-UnattendedFile: AutomatedLabUnattended/en-us/Write-UnattendedFile.md
+edit_uri: edit/master/Help/
+theme: readthedocs
+copyright: AutomatedLab is licensed under the <a href='https://github.com/AutomatedLab/AutomatedLab/raw/master/LICENSE'>MIT license
+repo_url: https://github.com/AutomatedLab/AutomatedLab

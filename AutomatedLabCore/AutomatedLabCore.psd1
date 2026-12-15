@@ -166,6 +166,7 @@
         'Show-LabDeploymentSummary',
         'Start-LabAzureWebApp',
         'Start-LabVM',
+        'Start-LabHelmDeployment',
         'Stop-LabAzureWebApp',
         'Stop-LabVM',
         'Sync-LabActiveDirectory',
