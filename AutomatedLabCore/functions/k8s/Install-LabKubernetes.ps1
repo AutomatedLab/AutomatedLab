@@ -360,7 +360,7 @@ L  = Seattle
 
         foreach ($entry in (Get-LabConfigurationItem -Name KubernetesVersionedComponentUrls).GetEnumerator()) {
             $uri = $entry.Value.Uri.Replace('KUBEVERSION_MAJORMINOR', $versionMajorMinor.ToString()).Replace('KUBEVERSION', $versionFull.ToString())
-            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/"
+            $destination = "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion.Name)/$($entry.Key)"
             $null = New-Item -ItemType Directory -Path $destination -Force -ErrorAction SilentlyContinue
             $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
             $localPath = $theFile.FullName
