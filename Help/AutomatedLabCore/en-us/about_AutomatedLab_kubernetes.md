@@ -48,9 +48,10 @@ Finding your lab file location is simple (it is, however, always in ProgramData 
 
 ```powershell
 Import-Lab YOURLABNAME -NoValidation -NoDisplay
-Join-Path -Resolve (Get-Lab).LabFileLocation admin.kubeconfig
+Join-Path -Resolve (Get-Lab).LabPath admin.kubeconfig
 
 # for example: 
+C:\ProgramData\AutomatedLab\Labs\ALLovesLKubernetes\admin.kubeconfig
 ```
 
 The kubectl and Helm binaries are downloaded into LabSources, but you can also use your own locally installed versions instead.
@@ -63,7 +64,7 @@ Get-ChildItem $labSources/SoftwarePackage/Kubernetes/1.37.2
 Adding that to `$env:PATH` enables you to use kubectl natively.
 
 ```powershell
-$kubeConfig = Join-Path -Resolve (Get-Lab).LabFileLocation admin.kubeconfig
+$kubeConfig = Join-Path -Resolve (Get-Lab).LabPath admin.kubeconfig
 # Windows
 $env:PATH = "$env:PATH;$labSources/SoftwarePackage/Kubernetes/1.37.2"
 
