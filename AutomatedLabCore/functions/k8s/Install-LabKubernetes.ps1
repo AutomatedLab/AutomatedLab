@@ -351,7 +351,7 @@ L  = Seattle
             $theFile = Get-LabInternetFile -Uri $uri -Path $destination -PassThru
 
             if ($entry.Key -eq 'kubectl' -and $IsWindows -or $PSVersionTable.PSVersion.Major -le 5) {
-                $winUri = "$uri.exe"
+                $winUri = "$uri.exe".Replace('linux','windows')
                 Get-LabInternetFile -Uri $winUri -Path $destination -NoDisplay
             }
 
