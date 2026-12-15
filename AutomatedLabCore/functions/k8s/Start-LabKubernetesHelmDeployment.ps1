@@ -60,10 +60,10 @@ function Start-LabHelmDeployment {
     $kubernetesVersion = ($ComputerName.Roles | Where-Object Name -eq 'Kubernetes').Properties["Version"]
 
     $binaryPath = if ($IsWindows -or $PSVersionTable.PSVersion.Major -le 5) {
-        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/" -ChildPath helm.exe
+        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/windows-amd64" -ChildPath helm.exe
     }
     else {
-        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/" -ChildPath helm
+        Join-Path -Path "$labSources/SoftwarePackages/Kubernetes/$($kubernetesVersion)/linux-amd64" -ChildPath helm
     }
 
     $kubeConfig = Join-Path (Get-Lab).LabPath "admin.kubeconfig"
