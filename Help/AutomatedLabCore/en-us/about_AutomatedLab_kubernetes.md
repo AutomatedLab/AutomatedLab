@@ -39,7 +39,44 @@ Add-LabMachineDefinition -Name LINWN1 -OperatingSystem 'Fedora 45' -SshPublicKey
 Add-LabMachineDefinition -Name LINWN2 -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh/id_ed25519 -Roles $worker
 ```
 
-### Expert users only - Overriding installation snippets
+### AutomatedLab and kubectl (and Helm)
+
+AutomatedLab packages dedicated cmdlets to interact with kubectl and Helm for each cluster version through the convenience cmdlets `Invoke-LabKubectl` and
+`Start-LabHelmDeployment`. That being said, your kubeconfig file is always located in your lab files location, so feel free to use kubectl natively.
+
+Finding your lab file location is simple (it is, however, always in ProgramData or its Linux equivalent):
+
+```powershell
+Import-Lab YOURLABNAME -NoValidation -NoDisplay
+Join-Path -Resolve (Get-Lab).LabFileLocation admin.kubeconfig
+
+# for example: 
+```
+
+The kubectl and Helm binaries are downloaded into LabSources, but you can also use your own locally installed versions instead.
+
+```powershell
+# Use the versioned subfolder
+Get-ChildItem $labSources/SoftwarePackage/Kubernetes/1.37.2
+```
+
+Adding that to `$env:PATH` enables you to use kubectl natively.
+
+```powershell
+$kubeConfig = Join-Path -Resolve (Get-Lab).LabFileLocation admin.kubeconfig
+# Windows
+$env:PATH = "$env:PATH;$labSources/SoftwarePackage/Kubernetes/1.37.2"
+
+# Linux
+$env:PATH = "$($env:PATH):$labSources/SoftwarePackage/Kubernetes/1.37.2"
+
+# Both
+kubectl get pods -A --kubeconfig=$kubeConfig
+```
+
+The same kubeconfig parameter is valid for Helm, and the Helm binary is in the same location as kubectl.
+
+### Expert users only - Overriding installation parameters
 
 To be able to deploy different CRI, CSI, and CNI, AutomatedLab exposes a bunch of hidden config settings:
 
@@ -51,4 +88,4 @@ To be able to deploy different CRI, CSI, and CNI, AutomatedLab exposes a bunch o
 - KubernetesVersionedComponentUrls, Versioned URLs for etcd, cri, cni, csi. Valid Replacements are `KUBEVERSION`, replaced with e.g. 1.37.5, and `KUBEVERSIONMAJORMINOR`, replaced with e.g. 1.37. Valid variables in PostScript are $theFile containing the result of Get-LabInternetfile and $destination containing the extracted archive folder.
 - KubernetesComponentUrls, Kubernetes Components. No reason to change this. Valid Replacements are `KUBEVERSION`, replaced with e.g. 1.37.5, and `KUBEVERSIONMAJORMINOR`, replaced with e.g. 1.37
 
-Take great care when updating the map of Kube configs and SystemD templates, and register an updated map containing all keys.
+Take great care when updating the map of Kube configs and systemd templates, and register an updated map containing all keys.
