@@ -508,7 +508,9 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
             Add-Content -Path /etc/exports -Value '/opt/clusterstorage/ *(rw,sync,no_root_squash,subtree_check)'
         }
 
-        sudo exportfs -ra
+        $null = sudo exportfs -ra 2>&1
+        $null = systemctl restart nfs-server 2>&1 # Exporting the mounts should be enough, but the deployment had issues.
+        $null = systemctl restart nfs-kernel-server 2>&1 # Exporting the mounts should be enough, but the deployment had issues.
     }
 
     # SMB
