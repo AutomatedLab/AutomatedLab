@@ -496,11 +496,11 @@ Set-PSFConfig -Module AutomatedLab -Name KubernetesCsiSnippet -Value {
         }
         elseif (Get-Command apt-get -ErrorAction SilentlyContinue) {
             $null = sudo apt-get install -y nfs-kernel-server nfs-common 2>&1
-            $null = systemctl enable --now nfs-server.service 2>&1
+            $null = systemctl enable --now nfs-kernel-server.service 2>&1
         }
         elseif (Get-Command zypper) {
             $null = sudo zypper in nfs-kernel-server nfs-common 2>&1
-            $null = systemctl enable --now nfs-server.service 2>&1
+            $null = systemctl enable --now nfs-kernel-server.service 2>&1
         }
 
         $null = New-Item -Force -ItemType Directory -Path /opt/clusterstorage
