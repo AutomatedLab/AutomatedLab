@@ -386,6 +386,7 @@ L  = Seattle
             if ($entry.Value.PostScript -is [scriptblock]) {
                 Invoke-LabCommand -UseLocalCredential -ActivityName "Running $($theFile.FileName) postscript" -Variable (Get-Variable theFile) -ComputerName $kubernetesVersion.Group -ScriptBlock $entry.Value.PostScript -NoDisplay
                 Invoke-LabCommand -UseLocalCredential -ActivityName "Removing $($theFile.FileName) downloaded archive and extracted files" -NoDisplay -ComputerName $kubernetesVersion.Group -ScriptBlock { 
+                    if (-not $destination) { return }
                     Remove-Item $destination -Recurse -Force -ErrorAction SilentlyContinue
                 }
             }
