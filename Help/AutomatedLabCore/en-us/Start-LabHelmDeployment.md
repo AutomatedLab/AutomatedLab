@@ -36,6 +36,7 @@ Uses a local copy of the helm binary to start a helm upgrade -i for a given repo
 PS C:\> Start-LabHelmDeployment -Cluster al10bonk8s -HelmRepoUri https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner -HelmRepoName nfs-subdir-external-provisioner -HelmChartName nfs-subdir-external-provisioner -Namespace nfs-provisioner -ValuesAsString '--set nfs.server=1.2.3.4 --set nfs.path=/opt/clusterstorage --set storageClass.name=nfs-subdir --set storageClass.reclaimPolicy=Delete --set storageClass.archiveOnDelete=false'
 ```
 
+Deploys the helm chart `nfs-subdir-external-provisioner` which is being published in the repo `https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner`. A number of parameters (or Helm values) is configured.
 
 ## PARAMETERS
 
