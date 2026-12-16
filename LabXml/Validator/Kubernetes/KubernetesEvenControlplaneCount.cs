@@ -26,7 +26,7 @@ namespace AutomatedLab
                 yield return new ValidationMessage()
                 {
                     Message = controlPlanes.Count() % 2 == 0 ? $"Error: Uneven number of Control Plane nodes in {cluster.Key}" : $"Even number of Control Plane nodes in {cluster.Key}",
-                    TargetObject = controlPlanes.ToString(),
+                    TargetObject = cluster.Key,
                     ValueName = cluster.Key,
                     Type = controlPlanes.Count() % 2 == 0 ? MessageType.Error : MessageType.Information
                 };
