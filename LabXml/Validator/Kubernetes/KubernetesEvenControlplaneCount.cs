@@ -19,7 +19,7 @@ namespace AutomatedLab
 
         public override IEnumerable<ValidationMessage> Validate()
         {
-            var clusters = lab.Machines.GroupBy(m => m.Roles.FirstOrDefault(r => r.Name == Roles.Kubernetes).Properties["ClusterName"]);
+            var clusters = lab.Machines.Where(m => m.Roles.Count(r => r.Name == Roles.Kubernetes) > 0).GroupBy(m => m.Roles.FirstOrDefault(r => r.Name == Roles.Kubernetes).Properties["ClusterName"]);
             foreach (var cluster in clusters)
             {
                 var controlPlanes = cluster.Where(m => m.Roles.Count(r => r.Name == Roles.Kubernetes && r.Properties["NodeType"] == "ControlPlane") > 0);
