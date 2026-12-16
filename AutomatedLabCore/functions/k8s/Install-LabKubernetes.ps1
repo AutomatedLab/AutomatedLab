@@ -617,6 +617,7 @@ subjects:
 
         foreach ($machine in $cluster.Group) {
             $effectiveRoutes = ($nodeRoutes.GetEnumerator() | Where-Object Key -ne $machine.Name).Value
+            if ($effectiveRoutes.Count -eq 0) { continue }
             Invoke-LabCommand -UseLocalCredential -ActivityName 'Configuring Node Routes' -NoDisplay -ComputerName $machine -Variable (Get-Variable effectiveRoutes) -ScriptBlock {
                 Invoke-Expression $effectiveRoutes
             }
