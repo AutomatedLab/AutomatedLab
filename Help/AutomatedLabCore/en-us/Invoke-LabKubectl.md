@@ -15,12 +15,12 @@ Invoke kubectl on a Kubernetes cluster or Control Plane node
 
 ### Cluster (Default)
 ```
-Invoke-LabKubectl -ClusterName <String> -Command <String> [<CommonParameters>]
+Invoke-LabKubectl -ClusterName <String> -Command <String> [-Local] [<CommonParameters>]
 ```
 
 ### Machine
 ```
-Invoke-LabKubectl -ComputerName <Machine> -Command <String> [<CommonParameters>]
+Invoke-LabKubectl -ComputerName <Machine> -Command <String> [-Local] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -81,6 +81,22 @@ Parameter Sets: Machine
 Aliases:
 
 Required: True
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Local
+
+Use local kubectl binary instead of invoking on a control plane node
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: (All)
+Aliases:
+
+Required: False
 Position: Named
 Default value: None
 Accept pipeline input: False

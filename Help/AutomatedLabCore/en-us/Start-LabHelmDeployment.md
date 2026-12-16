@@ -15,14 +15,14 @@ Starts a Helm Chart deployment
 
 ### Cluster (Default)
 ```
-Start-LabHelmDeployment -ClusterName <String> -HelmRepoUri <String> -HelmRepoName <String>
- -HelmChartName <String> [-Namespace <String>] [-ValuesAsString <String>] [<CommonParameters>]
+Start-LabHelmDeployment -ClusterName <String> -Name <String> -HelmRepoUri <String> -HelmRepoName <String>
+ -HelmChartName <String> [-Namespace <String>] [-ValuesAsString <String>] [-Local] [<CommonParameters>]
 ```
 
 ### Machine
 ```
-Start-LabHelmDeployment -ComputerName <Machine> -HelmRepoUri <String> -HelmRepoName <String>
- -HelmChartName <String> [-Namespace <String>] [-ValuesAsString <String>] [<CommonParameters>]
+Start-LabHelmDeployment -ComputerName <Machine> -Name <String> -HelmRepoUri <String> -HelmRepoName <String>
+ -HelmChartName <String> [-Namespace <String>] [-ValuesAsString <String>] [-Local] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -116,6 +116,37 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -Local
+
+Use local Helm binary instead of invoking on a control plane node
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: (All)
+Aliases:
+
+Required: False
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Name
+{{ Fill Name Description }}
+
+```yaml
+Type: String
+Parameter Sets: (All)
+Aliases:
+
+Required: True
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Namespace
 Namespace to deploy in
 
@@ -158,3 +189,4 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## NOTES
 
 ## RELATED LINKS
+
