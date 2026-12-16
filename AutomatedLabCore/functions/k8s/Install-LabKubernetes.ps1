@@ -25,21 +25,12 @@ function Install-LabKubernetes {
 
     To Dos:
     - Validators!
-        - check for uneven CP count and uneven etcd count once supported
         - Check ClusterCidr/ServiceCLusterIpRange collision with Lab Network
-        - LInux only check...
 
     Future improvements:
     - Custom csi, cni, cri, prepared already with install snippets
     - Custom Storage Classes? LimitRanges?
     - MetalLB load balancer class?
-
-    Version     = '[string] Version to use, defaults to 1.37.2'
-    ClusterName = '[string] Name of the cluster. Defaults to "kubernetes"'
-    NodeRole    = '[string] Node role. Either ControlPlane or Worker. Might be extended for future use such as etcd, ...'
-    CriType     = '[string] Container Runtime Interface, currently only containerd is supported'
-    CniType     = '[string] Cluster Network Interface, currently only Bridge is supported'
-    CsiType     = '[string] Cluster Storage Interface, currently only SMB is supported'
     #>
 
     $caConfTemplate = @'

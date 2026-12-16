@@ -1,3 +1,12 @@
+param (
+    [ValidateScript({ $_ % 2 -ne 0 })]
+    [uint16]
+    $ControlPlaneCount = 1,
+
+    [uint16]
+    $WorkerCount = 1
+)
+
 $labName = 'ALLovesLKubernetes'
 
 New-LabDefinition -Name $labName -DefaultVirtualizationEngine HyperV
@@ -21,23 +30,27 @@ Add-LabMachineDefinition -Name LINDC1 -Roles RootDC
 # Or use an internet-connected lab so that the packages can be loaded on the fly
 
 # Internet-connected machines required for kubernetes
-$cp = Get-LabMachineRoleDefinition -Role Kubernetes -Properties @{
-    Version               = "1.37.2"
-    ClusterName           = "a10bonk8s"
-    NodeRole              = "ControlPlane"
-    ServiceClusterIpRange = "10.100.0.0/24"
-    ClusterCidr           = "10.200.0.0/16"
+foreach ($number in 1..$ControlPlaneCount) {
+    $cp = Get-LabMachineRoleDefinition -Role Kubernetes -Properties @{
+        Version               = "1.37.2"
+        ClusterName           = "a10bonk8s"
+        NodeRole              = "ControlPlane"
+        ServiceClusterIpRange = "10.100.0.0/24"
+        ClusterCidr           = "10.200.0.0/16"
+    }
+    Add-LabMachineDefinition -Name LINCP$number -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh\id_ed25519 -Roles $cp
 }
-Add-LabMachineDefinition -Name LINCP1 -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh\id_ed25519 -Roles $cp
 
-$worker = Get-LabMachineRoleDefinition -Role Kubernetes -Properties @{
-    Version               = "1.37.2"
-    ClusterName           = "a10bonk8s"
-    NodeRole              = "Worker"
+foreach ($number in 1..$WorkerCount) {
+    $worker = Get-LabMachineRoleDefinition -Role Kubernetes -Properties @{
+        Version     = "1.37.2"
+        ClusterName = "a10bonk8s"
+        NodeRole    = "Worker"
+    }
+    Add-LabMachineDefinition -Name LINWN$number -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh\id_ed25519 -Roles $worker
 }
-Add-LabMachineDefinition -Name LINWN1 -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh\id_ed25519 -Roles $worker
-Add-LabMachineDefinition -Name LINWN2 -OperatingSystem 'Fedora 45' -SshPublicKeyPath $HOME\.ssh\id_ed25519.pub -SshPrivateKeyPath $home\.ssh\id_ed25519 -Roles $worker
 
 Install-Lab
 
+Invoke-LabKubectl -Cluster a10bonk8s -Command 'get nodes'
 Invoke-LabKubectl -Cluster a10bonk8s -Command 'get pods -A'
