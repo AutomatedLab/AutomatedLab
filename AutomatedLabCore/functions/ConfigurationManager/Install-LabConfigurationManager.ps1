@@ -32,7 +32,6 @@
     }
 
     # On Azure the offline installers are laid out in the per-user DeployDebug folder, on HyperV they are staged in the folder root
-    $adkStagingPath = if ($(Get-Lab).DefaultVirtualizationEngine -eq 'Azure') { $deployDebugPath } else { 'C:' }
 
     Install-LabSoftwarePackage -LocalPath "$adkStagingPath\ADKOffline\adksetup.exe" -ComputerName $vms -CommandLine '/norestart /q /ceip off /features OptionId.DeploymentTools OptionId.UserStateMigrationTool OptionId.ImagingAndConfigurationDesigner' -NoDisplay
     Install-LabSoftwarePackage -LocalPath "$adkStagingPath\ADKPEOffline\adkwinpesetup.exe" -ComputerName $vms -CommandLine '/norestart /q /ceip off /features OptionId.WindowsPreinstallationEnvironment' -NoDisplay
