@@ -83,7 +83,7 @@
         $cmBranch = if ($role.Properties.ContainsKey('Branch')) { $role.Properties.Branch } else { 'CB' }
 
         # Binaries and prerequisites are staged where Install-CMSite expects them
-        $VMInstallDirectory = "C:\Install"
+        $VMInstallDirectory = "$deployDebugPath\Install"
         $CMBinariesDirectory = "$labSources\SoftwarePackages\CM-$($cmVersion)-$cmBranch"
         $CMPreReqsDirectory = "$labSources\SoftwarePackages\CM-Prereqs-$($cmVersion)-$cmBranch"
         $VMCMBinariesDirectory = "{0}\CM" -f $VMInstallDirectory
