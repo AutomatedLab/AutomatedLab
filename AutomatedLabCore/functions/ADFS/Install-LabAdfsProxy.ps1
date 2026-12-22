@@ -46,7 +46,7 @@
         $cert = Get-LabCertificate -ComputerName $someAdfsServer -SearchString $adfsFullName -FindType FindBySubjectName -Store My -Location CERT_SYSTEM_STORE_LOCAL_MACHINE -ExportPrivateKey
         if (-not $cert)
         {
-            Write-Error "Could not get certificate from '$someAdfsServer'. Cannot continue with ADFS Proxy setup."
+            Write-ScreenInfo -Type Error "Could not get certificate from '$someAdfsServer'. Cannot continue with ADFS Proxy setup."
             return
         }
         Write-PSFMessage "Got certificate with thumbprint '$($cert.Thumbprint)'"
