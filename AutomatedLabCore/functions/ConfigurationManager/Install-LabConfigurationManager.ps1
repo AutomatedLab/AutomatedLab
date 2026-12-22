@@ -34,7 +34,7 @@
     # On Azure the offline installers are laid out in the per-user DeployDebug folder, on HyperV they are staged in the folder root
 
     Install-LabSoftwarePackage -LocalPath $deployDebugPath\ADKOffline\adksetup.exe -ComputerName $vms -CommandLine '/norestart /q /ceip off /features OptionId.DeploymentTools OptionId.UserStateMigrationTool OptionId.ImagingAndConfigurationDesigner' -NoDisplay
-    Install-LabSoftwarePackage -LocalPath "$adkStagingPath\ADKPEOffline\adkwinpesetup.exe" -ComputerName $vms -CommandLine '/norestart /q /ceip off /features OptionId.WindowsPreinstallationEnvironment' -NoDisplay
+     Install-LabSoftwarePackage -LocalPath $deployDebugPath\ADKPEOffline\adkwinpesetup.exe -ComputerName $vms -CommandLine '/norestart /q /ceip off /features OptionId.WindowsPreinstallationEnvironment' -NoDisplay
 
     $ncliUrl = Get-LabConfigurationItem -Name SqlServerNativeClient2012
     try
