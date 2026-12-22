@@ -2,14 +2,20 @@
 
 ## [Unreleased]
 
+### Enhancements
+
+- Rocky Linux and AlmaLinux ISOs are detected as RedHat-family Linux instead of `Unknown` (#1855)
+
 ### Fixed
 
 - Fixed `Install-LabConfigurationManager` staging the Configuration Manager binaries in the per-user `DeployDebug` folder on the site server, while `Install-CMSite` expects them in `C:\Install`. Setup, the AD schema extension and the prerequisite downloader were invoked from non-existent paths, so the site installation failed.
 - Fixed `Install-LabConfigurationManager` copying the Windows ADK offline installers to the site server without `-Recurse`, leaving only empty folders, while the installation was invoked from the per-user `DeployDebug` folder. The ADK was never installed, so the Configuration Manager prerequisite check failed. The offline installers are now staged in `C:\ADKoffline` and `C:\ADKPEoffline` on HyperV.
 - Fixed `Install-CMSite` crashing while logging the `ConfigMgrSetup.log` content after a failed site validation. `Write-PSFMessage` does not accept pipeline input, so the resulting parameter binding error prevented the graceful error handling from running. The log content is now retrieved as a job with a timeout, since the site server may still be restarting after the failed installation.
 - Fixed `Install-LabAdfsProxy` calling `Get-LabCertificate` with a non-existent `-DnsName` parameter, which caused a parameter binding error. The certificate is now looked up with `-SearchString` and `-FindType` and copied with its private key, since `Install-WebApplicationProxy` rejects a certificate without one.
+- The built-in Dynamics role tests no longer fail at discovery under Pester 6 when the lab has no Dynamics machines, which made `Install-Lab` report a failed deployment (#1858)
 - Fixed `New-LWReferenceVHDX` silently producing unbootable base images when `bcdboot` fails (#1662, #1805)
 - DSC Pull Server lab validator (`DscSqlServerPresent`) now accepts SQL Server 2022 and 2025 in addition to 2016/2017/2019 as the backend database engine, and the validation error message has been clarified accordingly (#1844).
+- Fixed the `restorecon` calls for the SSH key on Linux machines missing `/home` (and, for domain-joined kickstart machines, pointing at the domain admin instead of the installation user), so `authorized_keys` was not relabeled (#1854).
 
 ## [5.61.0] - 2026-05-12
 
